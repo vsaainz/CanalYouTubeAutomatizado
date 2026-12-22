@@ -1,0 +1,70 @@
+@page "/estadisticas"
+@inject ServicioEstadisticas servicioEstadisticas
+@inject NavigationManager navegacion
+
+<PageTitle>Estadísticas · Canal Reddit</PageTitle>
+
+<MudGrid Class="mb-3">
+    <MudItem xs="6" md="3"><MudPaper Class="pa-3"><MudText Typo="Typo.caption">Vídeos montados</MudText><MudText Typo="Typo.h5">@lstHechos.Count</MudText></MudPaper></MudItem>
+    <MudItem xs="6" md="3"><MudPaper Class="pa-3"><MudText Typo="Typo.caption">Tiempo medio por vídeo</MudText><MudText Typo="Typo.h5">@ServicioEstadisticas.FuncionTexto(tsMedio)</MudText></MudPaper></MudItem>
+    <MudItem xs="6" md="3"><MudPaper Class="pa-3"><MudText Typo="Typo.caption">Duración media</MudText><MudText Typo="Typo.h5">@ServicioEstadisticas.FuncionTextoDuracion(dDuracionMedia)</MudText></MudPaper></MudItem>
+    <MudItem xs="6" md="3"><MudPaper Class="pa-3"><MudText Typo="Typo.caption">Ordenador por minuto de vídeo</MudText><MudText Typo="Typo.h5">@(dRatioMedio > 0 ? $"{dRatioMedio:0.0} min" : "—")</MudText></MudPaper></MudItem>
+</MudGrid>
+
+<MudPaper Class="pa-4" Elevation="2">
+    <MudText Typo="Typo.h6">Tiempo y duración de cada vídeo</MudText>
+    <MudText Typo="Typo.body2" Color="Color.Secondary" Class="mb-3">
+        Voz = lo que tardó Chatterbox (la primera vez; si se reutilizó, no se cuenta otra vez). Montaje = gameplay y vídeo del último montaje.
+        Los que aún no están montados muestran la duración estimada por palabras.
+    </MudText>
+    <MudTable Items="lstVideos" Dense="true" Hover="true" Elevation="0" SortLabel="Ordenar"
+              OnRowClick="@((TableRowClickEventArgs<EstadisticaVideo> e) => navegacion.NavigateTo($"dia/{e.Item!.Dia.strId}"))">
+        <HeaderContent>
+            <MudTh><MudTableSortLabel InitialDirection="SortDirection.Descending" SortBy="new Func<EstadisticaVideo, object>(v => v.Dia.strId)">Vídeo</MudTableSortLabel></MudTh>
+            <MudTh>Título</MudTh>
+            <MudTh><MudTableSortLabel SortBy="new Func<EstadisticaVideo, object>(v => v.Dia.DuracionS)">Duración</MudTableSortLabel></MudTh>
+            <MudTh><MudTableSortLabel SortBy="new Func<EstadisticaVideo, object>(v => v.TiempoVoz ?? TimeSpan.Zero)">Voz</MudTableSortLabel></MudTh>
+            <MudTh><MudTableSortLabel SortBy="new Func<EstadisticaVideo, object>(v => v.TiempoMontaje ?? TimeSpan.Zero)">Montaje</MudTableSortLabel></MudTh>
+            <MudTh><MudTableSortLabel SortBy="new Func<EstadisticaVideo, object>(v => v.TiempoTotal ?? TimeSpan.Zero)">Total</MudTableSortLabel></MudTh>
+            <MudTh>Min. por min.</MudTh>
+        </HeaderContent>
+        <RowTemplate>
+            <MudTd Style="white-space:nowrap">@context.Dia.Fecha.ToString("ddd dd/MM", cultura)@(context.Dia.iOrden > 1 ? $" · {context.Dia.iOrden}" : "")</MudTd>
+            <MudTd>@context.Dia.Titulo</MudTd>
+            <MudTd Style="white-space:nowrap">
+                @if (context.Dia.bDuracionEstimada)
+                {
+                    <span style="opacity:.6">~@Math.Round(context.Dia.DuracionS / 60) min (@context.iPalabras.ToString("N0", cultura) pal.)</span>
+                }
+                else
+                {
+                    @ServicioEstadisticas.FuncionTextoDuracion(context.Dia.DuracionS)
+                }
+            </MudTd>
+            <MudTd Style="white-space:nowrap">@(context.bVozEnCurso ? "en curso…" : ServicioEstadisticas.FuncionTexto(context.TiempoVoz))</MudTd>
+            <MudTd Style="white-space:nowrap">@ServicioEstadisticas.FuncionTexto(context.TiempoMontaje)@(context.iVecesMontado > 1 ? $" (×{context.iVecesMontado})" : "")</MudTd>
+            <MudTd Style="white-space:nowrap"><b>@ServicioEstadisticas.FuncionTexto(context.TiempoTotal)</b></MudTd>
+            <MudTd>@(context.dRatio.HasValue ? context.dRatio.Value.ToString("0.0", cultura) : "—")</MudTd>
+        </RowTemplate>
+    </MudTable>
+</MudPaper>
+
+@code {
+    private readonly CultureInfo cultura = new("es-ES");
+    private List<EstadisticaVideo> lstVideos = new();
+    private List<EstadisticaVideo> lstHechos = new();
+    private TimeSpan? tsMedio;
+    private double dDuracionMedia, dRatioMedio;
+
+    protected override void OnInitialized()
+    {
+        lstVideos = servicioEstadisticas.FuncionListar();
+        lstHechos = lstVideos.Where(v => v.TiempoTotal.HasValue && v.TiempoVoz.HasValue && !v.Dia.bDuracionEstimada).ToList();
+        if (lstHechos.Count > 0)
+        {
+            tsMedio = TimeSpan.FromSeconds(lstHechos.Average(v => v.TiempoTotal!.Value.TotalSeconds));
+            dDuracionMedia = lstHechos.Average(v => v.Dia.DuracionS);
+            dRatioMedio = lstHechos.Where(v => v.dRatio.HasValue).Select(v => v.dRatio!.Value).DefaultIfEmpty(0).Average();
+        }
+    }
+}

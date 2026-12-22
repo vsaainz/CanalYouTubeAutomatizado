@@ -1,0 +1,190 @@
+@page "/competidores"
+@implements IDisposable
+@inject ServicioCompetidores servicioCompetidores
+@inject ServicioProcesos servicioProcesos
+@inject ISnackbar snackbar
+@inject NavigationManager navegacion
+
+<PageTitle>Competidores · Canal Reddit</PageTitle>
+
+<MudPaper Class="pa-4 mb-3" Elevation="2">
+    <MudText Typo="Typo.h6">Competidores</MudText>
+    <MudText Typo="Typo.body2" Color="Color.Secondary" Class="mb-3">
+        Pega el enlace de un canal (o su @@nombre) para ver sus vídeos. Con <b>+</b> se encarga una historia
+        <b>original</b> con la misma premisa (el tipo de conflicto del título): la tarea de historias la escribe con personajes,
+        hechos y título nuevos, y entra en la cola como un vídeo más. Nunca se transcribe ni se copia el vídeo del otro canal.
+        Reloj = encargado, tick verde = ya hay historia inspirada en él.
+    </MudText>
+    <div class="d-flex align-center" style="gap:8px">
+        <MudTextField T="string" @bind-Value="strNuevo" Placeholder="@("https://www.youtube.com/@canal")" Variant="Variant.Outlined"
+                      Margin="Margin.Dense" Disabled="bCargando" OnKeyUp="@(e => { if (e.Key == "Enter") FuncionAnadir(); })" />
+        <MudButton Variant="Variant.Filled" Color="Color.Primary" StartIcon="@Icons.Material.Filled.Add" OnClick="FuncionAnadir" Disabled="bCargando">Añadir canal</MudButton>
+        <MudButton Variant="Variant.Outlined" StartIcon="@Icons.Material.Filled.Refresh" OnClick="FuncionActualizarTodos" Disabled="bCargando || lstCanales.Count == 0">Actualizar todos</MudButton>
+    </div>
+    @if (bCargando)
+    {
+        <MudProgressLinear Indeterminate="true" Color="Color.Primary" Class="mt-2" />
+        <MudText Typo="Typo.caption">Leyendo los vídeos del canal en YouTube…</MudText>
+    }
+</MudPaper>
+
+@if (lstCanales.Count > 0)
+{
+    <div class="d-flex flex-wrap mb-3" style="gap:6px">
+        @foreach (CanalCompetidor canal in lstCanales)
+        {
+            <MudChip T="string" Color="@(canal.strId == canalActual?.strId ? Color.Primary : Color.Default)"
+                     OnClick="() => FuncionElegir(canal)" OnClose="@(_ => FuncionQuitar(canal))">
+                @canal.strNombre · @canal.iVideos vídeos@(canal.lSuscriptores > 0 ? $" · {FuncionCorto(canal.lSuscriptores)} subs" : "")
+            </MudChip>
+        }
+    </div>
+}
+
+@if (canalActual != null)
+{
+    <MudPaper Class="pa-4" Elevation="2">
+        <div class="d-flex align-center mb-2" style="gap:8px">
+            <MudText Typo="Typo.h6">@canalActual.strNombre</MudText>
+            <MudLink Href="@canalActual.strUrl" Target="_blank" Typo="Typo.body2">abrir en YouTube</MudLink>
+            <MudSpacer />
+            <MudTextField T="string" @bind-Value="strFiltro" Placeholder="Buscar en títulos" Immediate="true" Margin="Margin.Dense"
+                          Adornment="Adornment.Start" AdornmentIcon="@Icons.Material.Filled.Search" Style="max-width:280px" />
+        </div>
+        <MudTable Items="FuncionFiltrados()" Dense="true" Hover="true" Elevation="0" RowsPerPage="50" SortLabel="Ordenar">
+            <HeaderContent>
+                <MudTh Style="width:56px"></MudTh>
+                <MudTh Style="width:130px"></MudTh>
+                <MudTh><MudTableSortLabel SortBy="new Func<VideoCompetidor, object>(v => v.strTitulo)">Título</MudTableSortLabel></MudTh>
+                <MudTh><MudTableSortLabel InitialDirection="SortDirection.Descending" SortBy="new Func<VideoCompetidor, object>(v => v.lVisitas)">Visitas</MudTableSortLabel></MudTh>
+                <MudTh><MudTableSortLabel SortBy="new Func<VideoCompetidor, object>(v => v.iDuracionS)">Duración</MudTableSortLabel></MudTh>
+            </HeaderContent>
+            <RowTemplate>
+                <MudTd>
+                    @if (dicHechos.TryGetValue(context.strId, out string? strDia))
+                    {
+                        <MudTooltip Text="@($"Ya hay historia inspirada en él ({strDia})")">
+                            <MudIconButton Icon="@Icons.Material.Filled.CheckCircle" Color="Color.Success" OnClick="@(() => navegacion.NavigateTo($"dia/{strDia}"))" />
+                        </MudTooltip>
+                    }
+                    else if (setEncargados.Contains(context.strId))
+                    {
+                        <MudTooltip Text="Encargado: se escribirá en la próxima pasada de la tarea. Pulsa para cancelar.">
+                            <MudIconButton Icon="@Icons.Material.Filled.HourglassTop" Color="Color.Warning" OnClick="() => FuncionCancelar(context)" />
+                        </MudTooltip>
+                    }
+                    else
+                    {
+                        <MudTooltip Text="Encargar una historia original con esta premisa">
+                            <MudIconButton Icon="@Icons.Material.Filled.AddCircle" Color="Color.Primary" OnClick="() => FuncionEncargar(context)" />
+                        </MudTooltip>
+                    }
+                </MudTd>
+                <MudTd><img src="@context.strMiniatura" alt="" loading="lazy" style="width:120px;border-radius:4px;display:block" /></MudTd>
+                <MudTd><MudLink Href="@context.strUrl" Target="_blank" Color="Color.Inherit">@context.strTitulo</MudLink></MudTd>
+                <MudTd Style="white-space:nowrap">@context.lVisitas.ToString("N0", cultura)</MudTd>
+                <MudTd Style="white-space:nowrap">@ServicioEstadisticas.FuncionTextoDuracion(context.iDuracionS)</MudTd>
+            </RowTemplate>
+            <PagerContent><MudTablePager RowsPerPageString="Por página" /></PagerContent>
+        </MudTable>
+    </MudPaper>
+}
+
+@code {
+    private readonly CultureInfo cultura = new("es-ES");
+    private const string CLAVE = "competidores";
+    private List<CanalCompetidor> lstCanales = new();
+    private CanalCompetidor? canalActual;
+    private List<VideoCompetidor> lstVideos = new();
+    private Dictionary<string, string> dicHechos = new();
+    private HashSet<string> setEncargados = new();
+    private string strNuevo = "", strFiltro = "";
+    private bool bCargando;
+    private System.Threading.Timer? temporizador;
+
+    protected override void OnInitialized()
+    {
+        FuncionRecargar();
+        bCargando = servicioProcesos.FuncionEnMarcha(CLAVE);
+        temporizador = new System.Threading.Timer(_ => InvokeAsync(FuncionVigilar), null, 2000, 2000);
+    }
+
+    private void FuncionRecargar()
+    {
+        lstCanales = servicioCompetidores.FuncionListarCanales();
+        canalActual = lstCanales.FirstOrDefault(c => c.strId == canalActual?.strId) ?? lstCanales.FirstOrDefault();
+        lstVideos = canalActual != null ? servicioCompetidores.FuncionVideos(canalActual.strId) : new();
+        dicHechos = servicioCompetidores.FuncionHechos();
+        setEncargados = servicioCompetidores.FuncionEncargados();
+    }
+
+    private void FuncionVigilar()
+    {
+        if (!bCargando) return;
+        if (!servicioProcesos.FuncionEnMarcha(CLAVE))
+        {
+            bCargando = false;
+            int iAntes = lstCanales.Count;
+            FuncionRecargar();
+            if (lstCanales.Count > iAntes) canalActual = lstCanales.OrderByDescending(c => c.strActualizado).First();
+            lstVideos = canalActual != null ? servicioCompetidores.FuncionVideos(canalActual.strId) : new();
+            string strUltima = servicioProcesos.FuncionUltimasLineas(3).LastOrDefault() ?? "";
+            snackbar.Add(strUltima.StartsWith("ERROR") ? strUltima : "Canal actualizado", strUltima.StartsWith("ERROR") ? Severity.Error : Severity.Success);
+        }
+        StateHasChanged();
+    }
+
+    private void FuncionAnadir()
+    {
+        if (string.IsNullOrWhiteSpace(strNuevo)) return;
+        if (servicioProcesos.FuncionLanzar(CLAVE, "competidores.py", strNuevo.Trim()))
+        {
+            bCargando = true;
+            strNuevo = "";
+        }
+        else
+        {
+            snackbar.Add(servicioProcesos.strUltimoError.Length > 0 ? servicioProcesos.strUltimoError : "Ya se está leyendo un canal", Severity.Warning);
+        }
+    }
+
+    private void FuncionActualizarTodos()
+    {
+        if (servicioProcesos.FuncionLanzar(CLAVE, "competidores.py", "--todos")) bCargando = true;
+    }
+
+    private void FuncionElegir(CanalCompetidor canal)
+    {
+        canalActual = canal;
+        lstVideos = servicioCompetidores.FuncionVideos(canal.strId);
+        strFiltro = "";
+    }
+
+    private void FuncionQuitar(CanalCompetidor canal)
+    {
+        servicioCompetidores.FuncionQuitarCanal(canal.strId);
+        if (canalActual?.strId == canal.strId) canalActual = null;
+        FuncionRecargar();
+    }
+
+    private void FuncionEncargar(VideoCompetidor video)
+    {
+        servicioCompetidores.FuncionEncargar(video, canalActual!);
+        setEncargados = servicioCompetidores.FuncionEncargados();
+        snackbar.Add("Encargado: la tarea de historias lo escribirá en su próxima pasada (cada 2 h).", Severity.Success);
+    }
+
+    private void FuncionCancelar(VideoCompetidor video)
+    {
+        servicioCompetidores.FuncionCancelarEncargo(video.strId);
+        setEncargados = servicioCompetidores.FuncionEncargados();
+    }
+
+    private IEnumerable<VideoCompetidor> FuncionFiltrados() => string.IsNullOrWhiteSpace(strFiltro)
+        ? lstVideos
+        : lstVideos.Where(v => v.strTitulo.Contains(strFiltro, StringComparison.CurrentCultureIgnoreCase));
+
+    private static string FuncionCorto(long l) => l >= 1_000_000 ? $"{l / 1_000_000.0:0.#}M" : l >= 1000 ? $"{l / 1000.0:0.#}k" : l.ToString();
+
+    public void Dispose() => temporizador?.Dispose();
+}

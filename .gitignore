@@ -1,0 +1,35 @@
+# --- SESIONES Y SECRETOS (NUNCA subir) ---
+perfil_chrome/
+cookies.txt
+**/cookies.txt
+*.pickle
+token*.json
+*.env
+.env
+secret*
+
+# --- Entorno Python / cachés ---
+.venv/
+venv/
+__pycache__/
+.pytest_cache/
+*.pyc
+
+# --- Media y datos pesados (decenas/cientos de GB) ---
+gameplay/
+salida/
+pruebas_subtitulos/
+competencia/
+historias_txt/
+plantilla_miniatura/
+voz/
+historial.json
+
+# --- Build .NET del panel ---
+**/bin/
+**/obj/
+.vs/
+*.user
+
+# --- Logs ---
+*.log

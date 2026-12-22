@@ -1,0 +1,43 @@
+@inherits LayoutComponentBase
+
+<MudThemeProvider IsDarkMode="true" Theme="tema" />
+<MudPopoverProvider />
+<MudDialogProvider />
+<MudSnackbarProvider />
+
+<MudLayout>
+    <MudAppBar Elevation="1" Color="Color.Dark">
+        <MudIconButton Icon="@Icons.Material.Filled.Menu" Color="Color.Inherit" Edge="Edge.Start" OnClick="() => bMenuAbierto = !bMenuAbierto" />
+        <img src="logo.png" alt="" style="height:32px;border-radius:50%;margin:0 10px" />
+        <MudText Typo="Typo.h6">LoMejorDeReddit · Vídeo diario</MudText>
+        <MudSpacer />
+        <MudButton Href="https://studio.youtube.com/channel/UCcuhAOTXRnLI3frkY-aUN_w" Target="_blank" Color="Color.Inherit"
+                   StartIcon="@Icons.Custom.Brands.YouTube">Studio</MudButton>
+    </MudAppBar>
+    <MudDrawer @bind-Open="bMenuAbierto" ClipMode="DrawerClipMode.Always" Elevation="1" Variant="@DrawerVariant.Responsive">
+        <MudNavMenu>
+            <MudNavLink Href="" Match="NavLinkMatch.All" Icon="@Icons.Material.Filled.Bolt">En directo</MudNavLink>
+            <MudNavLink Href="cola" Icon="@Icons.Material.Filled.QueuePlayNext">Cola</MudNavLink>
+            <MudNavLink Href="calendario" Icon="@Icons.Material.Filled.CalendarMonth">Calendario</MudNavLink>
+            <MudNavLink Href="shorts" Icon="@Icons.Material.Filled.ContentCut">Shorts</MudNavLink>
+            <MudNavLink Href="gameplay" Icon="@Icons.Material.Filled.SportsEsports">Gameplay y descargas</MudNavLink>
+            <MudNavLink Href="historias" Icon="@Icons.Material.Filled.MenuBook">Historias</MudNavLink>
+            <MudNavLink Href="estadisticas" Icon="@Icons.Material.Filled.QueryStats">Estadísticas</MudNavLink>
+            <MudNavLink Href="competidores" Icon="@Icons.Material.Filled.Groups">Competidores</MudNavLink>
+            <MudNavLink Href="ajustes" Icon="@Icons.Material.Filled.Settings">Ajustes y acciones</MudNavLink>
+        </MudNavMenu>
+    </MudDrawer>
+    <MudMainContent>
+        <div class="pa-4">@Body</div>
+    </MudMainContent>
+</MudLayout>
+
+@code {
+    private bool bMenuAbierto = true;
+
+    // Rojo del canal como color principal.
+    private readonly MudTheme tema = new()
+    {
+        PaletteDark = new PaletteDark { Primary = "#E01B1B", Secondary = "#9E9E9E", AppbarBackground = "#141414" }
+    };
+}

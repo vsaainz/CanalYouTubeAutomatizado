@@ -1,0 +1,67 @@
+{
+  "hora_publicacion": "18:00",
+  "zona": "Europe/Madrid",
+  "min_minutos": 1,
+  "max_minutos": 80,
+  "dias_sin_repetir_clip": 7,
+  "ruta_config_telegram": "../BotTelegram/config.json",
+  "voz": {
+    "motor": "chatterbox",
+    "referencia": "voz/referencia_ef_dora.wav",
+    "voz_kokoro": "ef_dora",
+    "exaggeration": 0.6,
+    "cfg_weight": 0.35,
+    "temperature": 0.6,
+    "revisar_whisper": true
+  },
+  "dias_conservar_video": 14,
+  "inicio_rotacion": "2026-12-13",
+  "dias_por_voz": 3,
+  "rotacion_voces": [
+    {
+      "nombre": "alex",
+      "narrador": "hombre",
+      "referencia": "voz/referencia_em_alex.wav",
+      "voz_kokoro": "em_alex"
+    },
+    {
+      "nombre": "dora",
+      "narrador": "mujer",
+      "referencia": "voz/referencia_ef_dora.wav",
+      "voz_kokoro": "ef_dora"
+    },
+    {
+      "nombre": "santa",
+      "narrador": "hombre",
+      "referencia": "voz/referencia_em_santa.wav",
+      "voz_kokoro": "em_santa"
+    }
+  ],
+  "horas_publicacion": [
+    "18:00",
+    "21:00",
+    "14:00",
+    "11:00"
+  ],
+  "videos_por_dia": 1,
+  "producir_hasta": "2027-02-16",
+  "horario_pausa": {
+    "activo": false,
+    "dias": [
+      0,
+      1,
+      2,
+      3,
+      4
+    ],
+    "desde": "09:00",
+    "hasta": "18:00"
+  },
+  "videos_en_paralelo": 1,
+  "shorts": {
+    "activo": true,
+    "modo": "sugerido",
+    "max_por_ejecucion": 4,
+    "subtitulos_youtube": false
+  }
+}

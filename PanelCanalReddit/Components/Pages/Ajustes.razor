@@ -1,0 +1,129 @@
+@page "/ajustes"
+@using System.Text.Json.Nodes
+@implements IDisposable
+@inject ServicioCanal servicioCanal
+@inject ServicioProcesos servicioProcesos
+@inject ServicioVisitas servicioVisitas
+@inject ISnackbar avisos
+
+<PageTitle>Ajustes · Canal Reddit</PageTitle>
+
+<MudGrid>
+    <MudItem xs="12" md="6">
+        <MudPaper Class="pa-4" Elevation="2">
+            <MudText Typo="Typo.h6" Class="mb-3">Voz y publicación</MudText>
+            <MudSelect T="string" @bind-Value="strMotor" Label="Motor de voz" Variant="Variant.Outlined" Class="mb-3">
+                <MudSelectItem Value="@("chatterbox")">Chatterbox (natural, ~2 h por vídeo)</MudSelectItem>
+                <MudSelectItem Value="@("kokoro")">Kokoro (rápido, más robótico)</MudSelectItem>
+            </MudSelect>
+            <MudSelect T="string" @bind-Value="strReferencia" Label="Voz de Chatterbox" Variant="Variant.Outlined" Class="mb-3" Disabled="@(strMotor != "chatterbox")">
+                @foreach (string strVoz in lstVoces) { <MudSelectItem Value="@strVoz">@strVoz</MudSelectItem> }
+            </MudSelect>
+            <MudSelect T="string" @bind-Value="strVozKokoro" Label="Voz de Kokoro (y reserva)" Variant="Variant.Outlined" Class="mb-3">
+                <MudSelectItem Value="@("ef_dora")">ef_dora (mujer)</MudSelectItem>
+                <MudSelectItem Value="@("em_alex")">em_alex (hombre)</MudSelectItem>
+                <MudSelectItem Value="@("em_santa")">em_santa (hombre)</MudSelectItem>
+            </MudSelect>
+            <MudTextField T="string" @bind-Value="strHora" Label="Hora de publicación (HH:MM)" Variant="Variant.Outlined" Class="mb-3" />
+            <div class="d-flex" style="gap:8px">
+                <MudNumericField T="int" @bind-Value="iMin" Label="Duración mínima (min)" Variant="Variant.Outlined" Min="8" Max="60" />
+                <MudNumericField T="int" @bind-Value="iMax" Label="Duración máxima (min)" Variant="Variant.Outlined" Min="8" Max="90" />
+            </div>
+            <MudButton Variant="Variant.Filled" Color="Color.Primary" Class="mt-3" OnClick="FuncionGuardar" StartIcon="@Icons.Material.Filled.Save">Guardar</MudButton>
+            <MudText Typo="Typo.caption" Color="Color.Secondary" Class="d-block mt-2">Los cambios se usan a partir del siguiente vídeo.</MudText>
+        </MudPaper>
+
+        <MudPaper Class="pa-4 mt-4" Elevation="2">
+            <MudText Typo="Typo.h6" Class="mb-2">Muestras de voz</MudText>
+            @foreach (string strMuestra in lstMuestras)
+            {
+                <MudText Typo="Typo.caption">@strMuestra</MudText>
+                <audio controls preload="none" style="width:100%" src="@($"muestras/{strMuestra}")"></audio>
+            }
+        </MudPaper>
+    </MudItem>
+
+    <MudItem xs="12" md="6">
+        <MudPaper Class="pa-4" Elevation="2">
+            <MudText Typo="Typo.h6" Class="mb-2">Acciones</MudText>
+            <div class="d-flex flex-column" style="gap:10px">
+                <div>
+                    <MudButton Variant="Variant.Filled" Color="@(servicioCanal.FuncionHaySesionGoogle() ? Color.Default : Color.Primary)"
+                               StartIcon="@Icons.Material.Filled.Login" OnClick="FuncionIniciarSesion">Iniciar sesión en Google</MudButton>
+                    <MudText Typo="Typo.caption" Color="Color.Secondary" Class="d-block">
+                        Abre Brave con el perfil del canal. Entra con la cuenta de LoMejorDeReddit y cierra la ventana al terminar.
+                        @(servicioCanal.FuncionHaySesionGoogle() ? "Ya hay un perfil guardado." : "Todavía no hay sesión guardada.")
+                    </MudText>
+                </div>
+                <MudButton Variant="Variant.Outlined" StartIcon="@Icons.Material.Filled.Visibility" OnClick="FuncionVisitas">Actualizar visitas ahora</MudButton>
+                <MudButton Variant="Variant.Outlined" StartIcon="@Icons.Material.Filled.FolderOpen" OnClick="FuncionAbrirCarpeta">Abrir la carpeta del proyecto</MudButton>
+            </div>
+        </MudPaper>
+
+        <MudPaper Class="pa-4 mt-4" Elevation="2">
+            <MudText Typo="Typo.h6" Class="mb-2">Procesos lanzados desde el panel</MudText>
+            <div class="registro">@string.Join("\n", lstProcesos)</div>
+        </MudPaper>
+    </MudItem>
+</MudGrid>
+
+@code {
+    private JsonNode config = new JsonObject();
+    private string strMotor = "chatterbox", strReferencia = "", strVozKokoro = "ef_dora", strHora = "18:00";
+    private int iMin = 17, iMax = 26;
+    private List<string> lstVoces = new(), lstMuestras = new(), lstProcesos = new();
+    private Timer? temporizador;
+
+    protected override void OnInitialized()
+    {
+        config = servicioCanal.FuncionLeerConfig();
+        strMotor = config["voz"]?["motor"]?.GetValue<string>() ?? "chatterbox";
+        strReferencia = config["voz"]?["referencia"]?.GetValue<string>() ?? "";
+        strVozKokoro = config["voz"]?["voz_kokoro"]?.GetValue<string>() ?? "ef_dora";
+        strHora = config["hora_publicacion"]?.GetValue<string>() ?? "18:00";
+        iMin = config["min_minutos"]?.GetValue<int>() ?? 17;
+        iMax = config["max_minutos"]?.GetValue<int>() ?? 26;
+        lstVoces = servicioCanal.FuncionVocesReferencia();
+        string strCarpetaVoz = Path.Combine(servicioCanal.strCarpeta, "voz");
+        lstMuestras = Directory.Exists(strCarpetaVoz) ? Directory.GetFiles(strCarpetaVoz, "muestra_*.wav").Select(f => Path.GetFileName(f)).ToList() : new();
+        lstProcesos = servicioProcesos.FuncionUltimasLineas();
+        temporizador = new Timer(_ => InvokeAsync(() => { lstProcesos = servicioProcesos.FuncionUltimasLineas(); StateHasChanged(); }), null, 3000, 3000);
+    }
+
+    private void FuncionGuardar()
+    {
+        if (!System.Text.RegularExpressions.Regex.IsMatch(strHora, @"^([01]\d|2[0-3]):[0-5]\d$"))
+        {
+            avisos.Add("La hora tiene que ser HH:MM, por ejemplo 18:00.", Severity.Error);
+            return;
+        }
+        if (iMin >= iMax)
+        {
+            avisos.Add("La duración mínima tiene que ser menor que la máxima.", Severity.Error);
+            return;
+        }
+        config["voz"] = new JsonObject { ["motor"] = strMotor, ["referencia"] = strReferencia, ["voz_kokoro"] = strVozKokoro };
+        config["hora_publicacion"] = strHora;
+        config["min_minutos"] = iMin;
+        config["max_minutos"] = iMax;
+        servicioCanal.FuncionGuardarConfig(config);
+        avisos.Add("Ajustes guardados.", Severity.Success);
+    }
+
+    private void FuncionIniciarSesion()
+    {
+        bool bLanzado = servicioProcesos.FuncionLanzar("sesion", "subir.py", "--iniciar-sesion");
+        avisos.Add(bLanzado ? "Abriendo Brave... inicia sesión y cierra la ventana al acabar." : "La ventana de inicio de sesión ya está abierta.", Severity.Info);
+    }
+
+    private async Task FuncionVisitas()
+    {
+        avisos.Add("Leyendo visitas de YouTube...", Severity.Info);
+        await servicioVisitas.FuncionActualizarAsync();
+        avisos.Add($"Visitas actualizadas: {servicioVisitas.FuncionTotalVisitas():N0} en total.", Severity.Success);
+    }
+
+    private void FuncionAbrirCarpeta() => System.Diagnostics.Process.Start("explorer.exe", servicioCanal.strCarpeta);
+
+    public void Dispose() => temporizador?.Dispose();
+}

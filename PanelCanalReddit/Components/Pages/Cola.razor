@@ -1,0 +1,146 @@
+@page "/cola"
+@implements IDisposable
+@inject ServicioCanal servicioCanal
+@inject ServicioCola servicioCola
+@inject ServicioColaVideos servicioColaVideos
+@inject NavigationManager navegacion
+
+<PageTitle>Cola · Canal Reddit</PageTitle>
+
+<MudPaper Class="pa-3 mb-3 d-flex align-center flex-wrap" Elevation="2" Style="gap:12px">
+    <MudIcon Icon="@Icons.Material.Filled.QueuePlayNext" />
+    <MudText Typo="Typo.h6">Cola de vídeos</MudText>
+    @switch (estadoCola)
+    {
+        case EstadoCola.EnMarcha:
+            <MudChip T="string" Color="Color.Success" Icon="@Icons.Material.Filled.PlayArrow">Fábrica en marcha</MudChip>
+            break;
+        case EstadoCola.Pausada:
+            <MudChip T="string" Color="Color.Warning" Icon="@Icons.Material.Filled.Pause">Fábrica en pausa</MudChip>
+            break;
+        default:
+            <MudChip T="string" Color="Color.Default" Icon="@Icons.Material.Filled.Stop">Fábrica parada</MudChip>
+            break;
+    }
+    <MudSpacer />
+    <MudChip T="string" Variant="Variant.Outlined">@lstCola.Count en cola · ~@FuncionHorasCola() h de vídeo</MudChip>
+    <MudChip T="string" Variant="Variant.Outlined" Color="@(lstHuecos.Count > 0 ? Color.Warning : Color.Success)">@lstHuecos.Count huecos sin historia</MudChip>
+    <MudChip T="string" Variant="Variant.Outlined" Color="@(iEncargos > 0 ? Color.Warning : Color.Default)">@iEncargos encargos por escribir</MudChip>
+</MudPaper>
+
+<MudPaper Class="pa-4 mb-3" Elevation="2">
+    <MudText Typo="Typo.h6">Por producir y subir</MudText>
+    <MudText Typo="Typo.body2" Color="Color.Secondary" Class="mb-3">
+        Historias escritas que aún no están subidas, en el orden en que las hace la fábrica: primero la que se publica antes.
+        Cada una pasa por voz, gameplay, miniatura, montaje, comprobaciones y subida programada en Studio.
+    </MudText>
+    @if (lstCola.Count == 0)
+    {
+        <MudText Color="Color.Secondary">No hay nada en cola. La tarea de historias escribe más cada noche.</MudText>
+    }
+    else
+    {
+        <MudTable Items="lstCola" Dense="true" Hover="true" Elevation="0"
+                  OnRowClick="@((TableRowClickEventArgs<VideoEnCola> e) => navegacion.NavigateTo($"dia/{e.Item!.Dia.strId}"))">
+            <HeaderContent>
+                <MudTh>#</MudTh>
+                <MudTh>Se publica</MudTh>
+                <MudTh>Título</MudTh>
+                <MudTh>Narra</MudTh>
+                <MudTh>Duración</MudTh>
+                <MudTh>Estado</MudTh>
+            </HeaderContent>
+            <RowTemplate>
+                <MudTd>@(lstCola.IndexOf(context) + 1)</MudTd>
+                <MudTd Style="white-space:nowrap">@context.dtPublicacion.ToString("ddd dd/MM HH:mm", cultura)</MudTd>
+                <MudTd>
+                    @context.Dia.Titulo
+                    @if (context.strInspiradoEn.Length > 0)
+                    {
+                        <MudChip T="string" Size="Size.Small" Color="Color.Success" Icon="@Icons.Material.Filled.Check">Encargo</MudChip>
+                    }
+                </MudTd>
+                <MudTd>@(context.strNarrador == "mujer" ? "Mujer" : context.strNarrador == "hombre" ? "Hombre" : "—")</MudTd>
+                <MudTd Style="white-space:nowrap">@context.Dia.FuncionTextoDuracion()@(context.iPalabras > 0 ? $" · {context.iPalabras:N0} pal." : "")</MudTd>
+                <MudTd>
+                    @if (context.Dia.Estado == null)
+                    {
+                        <MudChip T="string" Size="Size.Small" Color="Color.Default">Esperando</MudChip>
+                    }
+                    else if (context.Dia.Estado.Fase == "error")
+                    {
+                        <MudChip T="string" Size="Size.Small" Color="Color.Error">Error en @(ServicioCanal.NOMBRES_FASES.GetValueOrDefault(context.Dia.Estado.FaseFallida ?? "", "?"))</MudChip>
+                    }
+                    else
+                    {
+                        <MudChip T="string" Size="Size.Small" Color="@(ServicioCanal.FuncionEstaEnMarcha(context.Dia.Estado) ? Color.Warning : Color.Default)">
+                            @(ServicioCanal.NOMBRES_FASES.GetValueOrDefault(context.Dia.Estado.Fase, context.Dia.Estado.Fase)) @(context.Dia.Estado.Porcentaje > 0 ? $"{context.Dia.Estado.Porcentaje:0}%" : "")
+                        </MudChip>
+                    }
+                </MudTd>
+            </RowTemplate>
+        </MudTable>
+    }
+</MudPaper>
+
+<MudPaper Class="pa-4" Elevation="2">
+    <MudText Typo="Typo.h6">Huecos sin historia</MudText>
+    <MudText Typo="Typo.body2" Color="Color.Secondary" Class="mb-3">
+        Publicaciones previstas hasta @strProducirHasta que todavía no tienen historia. Las rellena la tarea nocturna, empezando por los encargos.
+    </MudText>
+    @if (lstHuecos.Count == 0)
+    {
+        <MudText Color="Color.Secondary">Todos los huecos tienen historia.</MudText>
+    }
+    else
+    {
+        <MudTable Items="lstHuecos.Take(iHuecosVisibles)" Dense="true" Elevation="0">
+            <HeaderContent>
+                <MudTh>Se publica</MudTh>
+                <MudTh>Voz</MudTh>
+                <MudTh>Narra</MudTh>
+            </HeaderContent>
+            <RowTemplate>
+                <MudTd Style="white-space:nowrap">@context.dtPublicacion.ToString("ddd dd/MM HH:mm", cultura)</MudTd>
+                <MudTd>@context.strVoz</MudTd>
+                <MudTd>@(context.strNarrador == "mujer" ? "Mujer" : "Hombre")</MudTd>
+            </RowTemplate>
+        </MudTable>
+        @if (lstHuecos.Count > iHuecosVisibles)
+        {
+            <MudButton Variant="Variant.Text" OnClick="() => iHuecosVisibles = lstHuecos.Count">Ver los @lstHuecos.Count</MudButton>
+        }
+    }
+</MudPaper>
+
+@code {
+    private readonly CultureInfo cultura = new("es-ES");
+    private Timer? temporizador;
+    private EstadoCola estadoCola;
+    private List<VideoEnCola> lstCola = new();
+    private List<HuecoSinHistoria> lstHuecos = new();
+    private int iEncargos;
+    private int iHuecosVisibles = 10;
+    private string strProducirHasta = "";
+
+    protected override void OnInitialized()
+    {
+        FuncionCargar();
+        // Cada 10 segundos, para ver avanzar el vídeo que se está haciendo.
+        temporizador = new Timer(_ => InvokeAsync(() => { FuncionCargar(); StateHasChanged(); }), null, 10000, 10000);
+    }
+
+    private void FuncionCargar()
+    {
+        estadoCola = servicioCola.FuncionEstado();
+        lstCola = servicioColaVideos.FuncionPendientes(DateTime.Now);
+        lstHuecos = servicioColaVideos.FuncionHuecos(DateOnly.FromDateTime(DateTime.Today));
+        iEncargos = servicioColaVideos.FuncionEncargosPendientes();
+        strProducirHasta = DateOnly.TryParse(servicioCanal.FuncionLeerConfig()["producir_hasta"]?.GetValue<string>(), CultureInfo.InvariantCulture, out DateOnly dt)
+            ? dt.ToString("d 'de' MMMM", cultura) : "";
+    }
+
+    private string FuncionHorasCola() => (lstCola.Sum(v => v.Dia.DuracionS) / 3600).ToString("0.#", cultura);
+
+    public void Dispose() => temporizador?.Dispose();
+}

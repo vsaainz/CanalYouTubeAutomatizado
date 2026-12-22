@@ -1,0 +1,41 @@
+@page "/historias"
+@inject ServicioCanal servicioCanal
+@inject ServicioVisitas servicioVisitas
+@inject NavigationManager navegacion
+
+<PageTitle>Historias · Canal Reddit</PageTitle>
+
+<MudPaper Class="pa-4" Elevation="2">
+    <MudText Typo="Typo.h6">Historias (@lstDias.Count)</MudText>
+    <MudText Typo="Typo.body2" Color="Color.Secondary" Class="mb-3">
+        Las que ya tienen carpeta, de la más nueva a la más vieja. La tarea nocturna mira los últimos títulos para no repetir tema ni protagonista.
+    </MudText>
+    <MudTextField T="string" @bind-Value="strFiltro" Placeholder="Buscar (suegra, boda, herencia...)" Adornment="Adornment.Start"
+                  AdornmentIcon="@Icons.Material.Filled.Search" Immediate="true" Variant="Variant.Outlined" Class="mb-3" />
+    <MudTable Items="FuncionFiltrados()" Dense="true" Hover="true" Elevation="0" OnRowClick="@((TableRowClickEventArgs<DiaCanal> e) => navegacion.NavigateTo($"dia/{e.Item!.strId}"))">
+        <HeaderContent>
+            <MudTh>Día</MudTh>
+            <MudTh>Título</MudTh>
+            <MudTh>Estado</MudTh>
+            <MudTh>Visitas</MudTh>
+        </HeaderContent>
+        <RowTemplate>
+            <MudTd Style="white-space:nowrap">@context.Fecha.ToString("ddd dd/MM", cultura)</MudTd>
+            <MudTd>@context.Titulo</MudTd>
+            <MudTd><MudChip T="string" Size="Size.Small" Color="@Inicio.ColorEstado(context)">@context.FuncionTextoEstado()</MudChip></MudTd>
+            <MudTd>@(context.Url.Length > 0 ? servicioVisitas.FuncionVisitas(context.Url)?.lVisitas.ToString("N0", cultura) ?? "—" : "—")</MudTd>
+        </RowTemplate>
+    </MudTable>
+</MudPaper>
+
+@code {
+    private readonly CultureInfo cultura = new("es-ES");
+    private List<DiaCanal> lstDias = new();
+    private string strFiltro = "";
+
+    protected override void OnInitialized() => lstDias = servicioCanal.FuncionListarDias().OrderByDescending(d => d.Fecha).ToList();
+
+    private IEnumerable<DiaCanal> FuncionFiltrados() => string.IsNullOrWhiteSpace(strFiltro)
+        ? lstDias
+        : lstDias.Where(d => d.Titulo.Contains(strFiltro, StringComparison.CurrentCultureIgnoreCase));
+}

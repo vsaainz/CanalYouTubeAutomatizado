@@ -1,0 +1,171 @@
+@page "/dia/{strFecha}"
+@implements IDisposable
+@inject ServicioCanal servicioCanal
+@inject ServicioProcesos servicioProcesos
+@inject ServicioVisitas servicioVisitas
+@inject ISnackbar avisos
+
+<PageTitle>@strFecha · Canal Reddit</PageTitle>
+
+<div class="d-flex align-center mb-3" style="gap:8px">
+    <MudIconButton Icon="@Icons.Material.Filled.ChevronLeft" Href="@($"dia/{dtFecha.AddDays(-1):yyyy-MM-dd}")" />
+    <MudText Typo="Typo.h5">@cultura.TextInfo.ToTitleCase(dtFecha.ToString("dddd d 'de' MMMM 'de' yyyy", cultura))</MudText>
+    @if (lstDelDia.Count > 1)
+    {
+        @foreach (DiaCanal otro in lstDelDia)
+        {
+            <MudChip T="string" Size="Size.Small" Href="@($"dia/{otro.strId}")" Variant="@(otro.strId == strFecha ? Variant.Filled : Variant.Outlined)" Color="Color.Primary">
+                Vídeo @otro.iOrden@(otro.FuncionHora().Length > 0 ? $" · {otro.FuncionHora()}" : "")
+            </MudChip>
+        }
+    }
+    <MudIconButton Icon="@Icons.Material.Filled.ChevronRight" Href="@($"dia/{dtFecha.AddDays(1):yyyy-MM-dd}")" />
+    <MudSpacer />
+    @if (dia != null) { <MudChip T="string" Color="@Inicio.ColorEstado(dia)">@dia.FuncionTextoEstado()</MudChip> }
+</div>
+
+@if (dia == null)
+{
+    <MudPaper Class="pa-4" Elevation="2">
+        <MudText>No hay nada para este día. La tarea nocturna crea la carpeta cuando escribe la historia.</MudText>
+    </MudPaper>
+}
+else
+{
+    <MudGrid>
+        <MudItem xs="12" lg="7">
+            <MudPaper Class="pa-4" Elevation="2">
+                <ProgresoDia Estado="dia.Estado" />
+            </MudPaper>
+
+            <MudPaper Class="pa-4 mt-4" Elevation="2">
+                @if (dia.bTieneVideo)
+                {
+                    <video controls preload="metadata" style="width:100%;border-radius:6px" poster="@($"media/{strFecha}/miniatura.jpg")">
+                        <source src="@($"media/{strFecha}/video.mp4")" type="video/mp4" />
+                    </video>
+                }
+                else if (dia.bTieneVoz && !bEnMarcha)
+                {
+                    <MudText Typo="Typo.subtitle2">Voz</MudText>
+                    <audio controls preload="none" style="width:100%" src="@($"media/{strFecha}/voz.wav")"></audio>
+                }
+                else
+                {
+                    <MudText Color="Color.Secondary">El vídeo aún no está montado.</MudText>
+                }
+                @if (dia.bTieneMiniatura)
+                {
+                    <MudText Typo="Typo.subtitle2" Class="mt-3">Miniatura</MudText>
+                    <img src="@($"media/{strFecha}/miniatura.jpg?v={lVersion}")" style="width:100%;max-width:520px;border-radius:6px" />
+                }
+                @if (dia.bTieneCapturaError)
+                {
+                    <MudText Typo="Typo.subtitle2" Class="mt-3">Captura del error de subida</MudText>
+                    <img src="@($"media/{strFecha}/error_subida.png")" style="width:100%;border-radius:6px" />
+                }
+            </MudPaper>
+        </MudItem>
+
+        <MudItem xs="12" lg="5">
+            <MudPaper Class="pa-4" Elevation="2">
+                <MudText Typo="Typo.overline">Título (@dia.Titulo.Length/100)</MudText>
+                <MudText Typo="Typo.h6" Class="mb-3">@dia.Titulo</MudText>
+                @if (dia.Url.Length > 0)
+                {
+                    <div class="d-flex align-center mb-3" style="gap:8px">
+                        <MudButton Href="@dia.Url" Target="_blank" Variant="Variant.Filled" Color="Color.Primary" StartIcon="@Icons.Custom.Brands.YouTube">Ver en YouTube</MudButton>
+                        @if (visitas != null)
+                        {
+                            <MudText>👁 @visitas.lVisitas.ToString("N0", cultura) · 👍 @visitas.lLikes.ToString("N0", cultura) · 💬 @visitas.lComentarios.ToString("N0", cultura)</MudText>
+                        }
+                    </div>
+                }
+                <MudSimpleTable Dense="true" Elevation="0" Class="mb-3">
+                    <tbody>
+                        <tr><td>Publicación</td><td>@(dia.FechaPublicacion.Length > 0 ? dia.FechaPublicacion : "—")</td></tr>
+                        <tr><td>Duración</td><td>@(dia.DuracionS > 0 ? dia.FuncionTextoDuracion() + (dia.bDuracionEstimada ? " (estimada por la historia)" : "") : "—")</td></tr>
+                        <tr><td>Voz</td><td>@(dia.MotorVoz.Length > 0 ? dia.MotorVoz : "—")</td></tr>
+                        <tr><td>Gameplay</td><td>@(dia.Clip.Length > 0 ? dia.Clip : "—")</td></tr>
+                    </tbody>
+                </MudSimpleTable>
+                <MudText Typo="Typo.overline">Descripción</MudText>
+                <div class="texto-largo mb-3">@dia.Descripcion</div>
+                <MudText Typo="Typo.overline">Tags</MudText>
+                <div class="mb-2">
+                    @foreach (string strTag in dia.Tags) { <MudChip T="string" Size="Size.Small">@strTag</MudChip> }
+                </div>
+            </MudPaper>
+
+            <MudPaper Class="pa-4 mt-4" Elevation="2">
+                <MudText Typo="Typo.h6" Class="mb-2">Acciones</MudText>
+                <div class="d-flex flex-wrap" style="gap:8px">
+                    <MudButton Variant="Variant.Filled" Color="Color.Primary" Disabled="@(!dia.bTieneHistoria || bEnMarcha)"
+                               OnClick="@(() => FuncionLanzar("noche", "noche.py"))" StartIcon="@Icons.Material.Filled.PlayArrow">Generar y subir</MudButton>
+                    <MudButton Variant="Variant.Outlined" Disabled="@(!dia.bTieneHistoria || bEnMarcha)"
+                               OnClick="@(() => FuncionLanzar("generar", "generar.py"))" StartIcon="@Icons.Material.Filled.Movie">Solo generar</MudButton>
+                    <MudButton Variant="Variant.Outlined" Disabled="@(!dia.bTieneVideo || bEnMarcha)"
+                               OnClick="@(() => FuncionLanzar("subir", "subir.py"))" StartIcon="@Icons.Material.Filled.CloudUpload">Subir programado</MudButton>
+                    <MudButton Variant="Variant.Outlined" Disabled="@(!dia.bTieneVideo || bEnMarcha)"
+                               OnClick="@(() => FuncionLanzar("subir", "subir.py", "--privado"))" StartIcon="@Icons.Material.Filled.Lock">Subir en privado</MudButton>
+                </div>
+                @if (dia.Url.Length > 0)
+                {
+                    <MudText Typo="Typo.caption" Color="Color.Secondary" Class="mt-2 d-block">Ya está subido: «Generar y subir» no hará nada mientras exista url.txt.</MudText>
+                }
+            </MudPaper>
+
+            <MudExpansionPanels Class="mt-4">
+                <MudExpansionPanel Text="Registro del día">
+                    <div class="registro">@string.Join("\n", lstRegistro)</div>
+                </MudExpansionPanel>
+                <MudExpansionPanel Text="Historia completa">
+                    <div class="texto-largo">@servicioCanal.FuncionLeerHistoriaCompleta(strFecha)</div>
+                </MudExpansionPanel>
+            </MudExpansionPanels>
+        </MudItem>
+    </MudGrid>
+}
+
+@code {
+    [Parameter] public string strFecha { get; set; } = "";
+
+    private readonly CultureInfo cultura = new("es-ES");
+    private DateOnly dtFecha;
+    private DiaCanal? dia;
+    private List<DiaCanal> lstDelDia = new();
+    private VisitasVideo? visitas;
+    private List<string> lstRegistro = new();
+    private Timer? temporizador;
+    private long lVersion;
+    private bool bEnMarcha => ServicioCanal.FuncionEstaEnMarcha(dia?.Estado) || servicioProcesos.FuncionEnMarcha(FuncionClave("noche"))
+                              || servicioProcesos.FuncionEnMarcha(FuncionClave("generar")) || servicioProcesos.FuncionEnMarcha(FuncionClave("subir"));
+
+    protected override void OnParametersSet()
+    {
+        dtFecha = ServicioCanal.FuncionPartesId(strFecha, out DateOnly dt, out _) ? dt : DateOnly.FromDateTime(DateTime.Today);
+        lstDelDia = servicioCanal.FuncionListarDias().Where(d => d.Fecha == dtFecha).ToList();
+        FuncionCargar();
+        temporizador ??= new Timer(_ => InvokeAsync(() => { FuncionCargar(); StateHasChanged(); }), null, 4000, 4000);
+    }
+
+    private void FuncionCargar()
+    {
+        dia = servicioCanal.FuncionLeerDia(strFecha);
+        lstRegistro = servicioCanal.FuncionUltimasLineasRegistro(strFecha, 200);
+        visitas = dia?.Url.Length > 0 ? servicioVisitas.FuncionVisitas(dia.Url) : null;
+        lVersion = dia?.Estado?.Actualizado?.Ticks ?? 0;
+    }
+
+    private string FuncionClave(string strAccion) => $"{strAccion}_{strFecha}";
+
+    private void FuncionLanzar(string strAccion, string strScript, params string[] lstExtra)
+    {
+        string strCarpetaDia = Path.Combine("salida", strFecha);
+        bool bLanzado = servicioProcesos.FuncionLanzar(FuncionClave(strAccion), strScript, new[] { strCarpetaDia }.Concat(lstExtra).ToArray());
+        if (bLanzado) avisos.Add($"Lanzado {strScript}. El progreso aparece arriba.", Severity.Info);
+        else avisos.Add(servicioProcesos.strUltimoError.Length > 0 ? $"No se pudo lanzar: {servicioProcesos.strUltimoError}" : "Ya hay un proceso en marcha para este día.", servicioProcesos.strUltimoError.Length > 0 ? Severity.Error : Severity.Warning);
+    }
+
+    public void Dispose() => temporizador?.Dispose();
+}

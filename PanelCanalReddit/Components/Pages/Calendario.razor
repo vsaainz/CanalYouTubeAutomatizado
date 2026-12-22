@@ -1,0 +1,76 @@
+@page "/calendario"
+@inject ServicioCanal servicioCanal
+@inject ServicioVisitas servicioVisitas
+@inject NavigationManager navegacion
+
+<PageTitle>Calendario · Canal Reddit</PageTitle>
+
+<div class="d-flex align-center mb-3" style="gap:8px">
+    <MudIconButton Icon="@Icons.Material.Filled.ChevronLeft" OnClick="() => FuncionCambiarMes(-1)" />
+    <MudText Typo="Typo.h5" Style="min-width:220px;text-align:center">@cultura.TextInfo.ToTitleCase(dtMes.ToString("MMMM yyyy", cultura))</MudText>
+    <MudIconButton Icon="@Icons.Material.Filled.ChevronRight" OnClick="() => FuncionCambiarMes(1)" />
+    <MudButton Variant="Variant.Text" OnClick="FuncionIrAHoy">Hoy</MudButton>
+    <MudSpacer />
+    <MudChip T="string" Size="Size.Small" Color="Color.Success">Publicado</MudChip>
+    <MudChip T="string" Size="Size.Small" Color="Color.Info">Programado</MudChip>
+    <MudChip T="string" Size="Size.Small" Color="Color.Warning">En proceso</MudChip>
+    <MudChip T="string" Size="Size.Small" Color="Color.Error">Error</MudChip>
+</div>
+
+<div class="calendario">
+    @foreach (string strDia in new[] { "lun", "mar", "mié", "jue", "vie", "sáb", "dom" })
+    {
+        <div class="cabecera-dia">@strDia</div>
+    }
+    @foreach (DateOnly dtDia in FuncionDiasCuadricula())
+    {
+        bool bFuera = dtDia.Month != dtMes.Month;
+        List<DiaCanal> lstVideos = dicDias.GetValueOrDefault(dtDia) ?? new();
+        <div class="celda @(bFuera ? "fuera" : "") @(dtDia == dtHoy ? "hoy" : "")"
+             @onclick="@(() => { if (!bFuera) navegacion.NavigateTo($"dia/{dtDia:yyyy-MM-dd}"); })">
+            <div class="d-flex justify-space-between align-center">
+                <span class="numero">@dtDia.Day</span>
+                @if (lstVideos.Count > 1) { <span class="cuantos">@lstVideos.Count vídeos</span> }
+            </div>
+            @foreach (DiaCanal dia in lstVideos)
+            {
+                <div class="video @(lstVideos.Count > 1 ? "compacto" : "")" @onclick:stopPropagation="true"
+                     @onclick="@(() => { if (!bFuera) navegacion.NavigateTo($"dia/{dia.strId}"); })">
+                    <div class="d-flex align-center" style="gap:4px;flex-wrap:wrap">
+                        <MudChip T="string" Size="Size.Small" Color="@Inicio.ColorEstado(dia)" Style="height:18px;font-size:.65rem;margin:0">@dia.FuncionTextoEstado()</MudChip>
+                        @if (dia.FuncionHora().Length > 0) { <span class="dato">🕕 @dia.FuncionHora()</span> }
+                        @if (dia.DuracionS > 0) { <span class="dato" title="@(dia.bDuracionEstimada ? "Estimada por las palabras de la historia" : "Duración del vídeo montado")">⏱ @dia.FuncionTextoDuracion()</span> }
+                    </div>
+                    @if (dia.bTieneMiniatura) { <img src="@($"media/{dia.strId}/miniatura.jpg")" loading="lazy" /> }
+                    <div class="titulo">@dia.Titulo</div>
+                    @{ VisitasVideo? visitas = dia.Url.Length > 0 ? servicioVisitas.FuncionVisitas(dia.Url) : null; }
+                    @if (visitas != null) { <div class="titulo">👁 @visitas.lVisitas.ToString("N0", cultura)</div> }
+                </div>
+            }
+        </div>
+    }
+</div>
+
+@code {
+    private readonly CultureInfo cultura = new("es-ES");
+    private readonly DateOnly dtHoy = DateOnly.FromDateTime(DateTime.Today);
+    private DateOnly dtMes = new(DateTime.Today.Year, DateTime.Today.Month, 1);
+    private Dictionary<DateOnly, List<DiaCanal>> dicDias = new();
+
+    protected override void OnInitialized() => dicDias = servicioCanal.FuncionListarDias().GroupBy(d => d.Fecha).ToDictionary(g => g.Key, g => g.OrderBy(d => d.iOrden).ToList());
+
+    private void FuncionCambiarMes(int iMeses) => dtMes = dtMes.AddMonths(iMeses);
+
+    private void FuncionIrAHoy() => dtMes = new DateOnly(dtHoy.Year, dtHoy.Month, 1);
+
+    /// <summary>Semanas completas (de lunes a domingo) que cubren el mes.</summary>
+    private IEnumerable<DateOnly> FuncionDiasCuadricula()
+    {
+        int iDesfase = ((int)dtMes.DayOfWeek + 6) % 7; // lunes = 0
+        DateOnly dtPrimero = dtMes.AddDays(-iDesfase);
+        DateOnly dtUltimoMes = dtMes.AddMonths(1).AddDays(-1);
+        int iDiasFinal = (7 - ((int)dtUltimoMes.DayOfWeek + 6) % 7 - 1);
+        DateOnly dtUltimo = dtUltimoMes.AddDays(iDiasFinal);
+        for (DateOnly dt = dtPrimero; dt <= dtUltimo; dt = dt.AddDays(1)) yield return dt;
+    }
+}

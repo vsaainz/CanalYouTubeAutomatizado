@@ -1,0 +1,76 @@
+@* Pasos del proceso nocturno con la fase actual, su barra de progreso y el tiempo restante. *@
+
+@if (Estado == null)
+{
+    <MudText Color="Color.Secondary">Todavía no ha empezado.</MudText>
+}
+else
+{
+    <div class="pasos">
+        @foreach (string strFase in ServicioCanal.FASES)
+        {
+            string strClase = FuncionClasePaso(strFase);
+            <div class="paso @strClase">
+                <div class="bolita">
+                    @if (strClase == "hecho") { <MudIcon Icon="@Icons.Material.Filled.Check" Size="Size.Small" /> }
+                    else if (strClase == "fallo") { <MudIcon Icon="@Icons.Material.Filled.Close" Size="Size.Small" /> }
+                    else { @(Array.IndexOf(ServicioCanal.FASES, strFase) + 1) }
+                </div>
+                <div class="nombre">@ServicioCanal.NOMBRES_FASES[strFase]</div>
+            </div>
+        }
+    </div>
+
+    @if (Estado.Fase == "error")
+    {
+        <MudAlert Severity="Severity.Error" Class="mt-3">Falló en «@Estado.FaseFallida»: @Estado.Error</MudAlert>
+    }
+    else if (Estado.Fase == "programado")
+    {
+        <MudAlert Severity="Severity.Success" Class="mt-3">@Estado.Detalle</MudAlert>
+    }
+    else
+    {
+        <div class="mt-4">
+            <div class="d-flex justify-space-between">
+                <MudText Typo="Typo.subtitle1"><b>@ServicioCanal.NOMBRES_FASES.GetValueOrDefault(Estado.Fase, Estado.Fase)</b> · @Estado.Detalle</MudText>
+                <MudText Typo="Typo.subtitle1"><b>@Estado.Porcentaje.ToString("0.0")%</b></MudText>
+            </div>
+            <MudProgressLinear Color="Color.Primary" Value="@Estado.Porcentaje" Size="Size.Large" Rounded="true" Striped="@bEnMarcha" Class="my-2" />
+            <MudText Typo="Typo.body2" Color="Color.Secondary">
+                @if (bEnMarcha)
+                {
+                    <span>En marcha · </span>
+                    @if (tsRestante != null) { <span>quedan unos @FuncionTexto(tsRestante.Value) de esta fase · </span> }
+                }
+                else if (Estado.Fase == "subida" && Estado.Porcentaje == 0)
+                {
+                    <span>Listo, esperando la subida · </span>
+                }
+                else
+                {
+                    <span>Parado (sin novedades desde @Estado.Actualizado?.ToString("HH:mm")) · </span>
+                }
+                @if (Estado.Inicio != null) { <span>empezó a las @Estado.Inicio.Value.ToString("HH:mm") (hace @FuncionTexto(DateTime.Now - Estado.Inicio.Value))</span> }
+            </MudText>
+        </div>
+    }
+}
+
+@code {
+    [Parameter] public EstadoDia? Estado { get; set; }
+
+    private bool bEnMarcha => ServicioCanal.FuncionEstaEnMarcha(Estado);
+    private TimeSpan? tsRestante => ServicioCanal.FuncionTiempoRestante(Estado);
+
+    private string FuncionClasePaso(string strFase)
+    {
+        if (Estado == null) return "";
+        if (Estado.Fase == "programado") return "hecho";
+        if (Estado.Fase == "error") return strFase == Estado.FaseFallida ? "fallo" : (Estado.FasesHechas.Contains(strFase) ? "hecho" : "");
+        if (Estado.FasesHechas.Contains(strFase)) return "hecho";
+        return strFase == Estado.Fase ? "actual" : "";
+    }
+
+    private static string FuncionTexto(TimeSpan ts) => ts.TotalHours >= 1 ? $"{(int)ts.TotalHours} h {ts.Minutes} min" : $"{Math.Max(1, (int)ts.TotalMinutes)} min";
+}
