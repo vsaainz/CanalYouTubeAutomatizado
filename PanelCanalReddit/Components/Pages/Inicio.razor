@@ -242,11 +242,16 @@
     {
         System.Text.Json.Nodes.JsonNode config = servicioCanal.FuncionLeerConfig();
         List<(DiaCanal, DateTime)> lstPorSalir = lstProximos
-            .Select(d => (d, ServicioColaVideos.FuncionMomentoPublicacion(d.Fecha, d.iOrden, config)))
+            .Select(d => (d, FuncionMomento(d, config)))
             .Where(p => p.Item2 > DateTime.Now).OrderBy(p => p.Item2).ToList();
         (diaSiguiente, dtSiguiente) = lstPorSalir.FirstOrDefault();
         lstDespues = lstPorSalir.Skip(1).ToList();
     }
+
+    /// <summary>Si ya está subido, la hora con la que se programó; si no, la que toca según Ajustes.</summary>
+    private static DateTime FuncionMomento(DiaCanal dia, System.Text.Json.Nodes.JsonNode config) =>
+        dia.Url.Length > 0 && DateTime.TryParseExact(dia.FechaPublicacion, "yyyy-MM-dd HH:mm", null, System.Globalization.DateTimeStyles.None, out DateTime dt)
+            ? dt : ServicioColaVideos.FuncionMomentoPublicacion(dia.Fecha, dia.iOrden, config);
 
     private static string FuncionCuentaAtras(TimeSpan ts) =>
         ts.TotalDays >= 2 ? $"{(int)ts.TotalDays} días" : ts.TotalHours >= 1 ? $"{(int)ts.TotalHours} h {ts.Minutes:00} min" : $"{Math.Max(1, (int)ts.TotalMinutes)} min";

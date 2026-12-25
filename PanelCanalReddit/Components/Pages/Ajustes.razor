@@ -32,7 +32,7 @@
         </div>
         <h2>Publicación</h2>
         <div class="campos campos-cortos">
-            <MudTextField T="string" @bind-Value="strHora" Label="Hora (HH:MM)" Variant="Variant.Outlined" />
+            <MudTextField T="string" @bind-Value="strHora" Label="Hora del primer vídeo" HelperText="HH:MM. Los ya hechos no cambian." Variant="Variant.Outlined" />
             <MudNumericField T="int" @bind-Value="iMin" Label="Mínimo (min)" Variant="Variant.Outlined" Min="1" Max="60" />
             <MudNumericField T="int" @bind-Value="iMax" Label="Máximo (min)" Variant="Variant.Outlined" Min="8" Max="90" />
         </div>
@@ -75,7 +75,7 @@
         strMotor = config["voz"]?["motor"]?.GetValue<string>() ?? "chatterbox";
         strReferencia = config["voz"]?["referencia"]?.GetValue<string>() ?? "";
         strVozKokoro = config["voz"]?["voz_kokoro"]?.GetValue<string>() ?? "ef_dora";
-        strHora = config["hora_publicacion"]?.GetValue<string>() ?? "18:00";
+        strHora = FuncionHoraPrimera(config);
         iMin = config["min_minutos"]?.GetValue<int>() ?? 17;
         iMax = config["max_minutos"]?.GetValue<int>() ?? 26;
         lstVoces = servicioCanal.FuncionVocesReferencia();
@@ -84,6 +84,10 @@
         lstProcesos = servicioProcesos.FuncionUltimasLineas();
         temporizador = new Timer(_ => InvokeAsync(() => { lstProcesos = servicioProcesos.FuncionUltimasLineas(); StateHasChanged(); }), null, 3000, 3000);
     }
+
+    /// <summary>Hora del primer vídeo del día, la misma que usa generar.py.</summary>
+    private static string FuncionHoraPrimera(JsonNode config) =>
+        (config["horas_publicacion"] is JsonArray { Count: > 0 } lstHoras ? lstHoras[0] : config["hora_publicacion"])?.GetValue<string>() ?? "18:00";
 
     private void FuncionGuardar()
     {
@@ -110,6 +114,14 @@
         voz["motor"] = strMotor;
         voz["referencia"] = strReferencia;
         voz["voz_kokoro"] = strVozKokoro;
+        // La cola usa la lista horas_publicacion (una hora por vídeo del día). Si la nueva ya era la de otro vídeo, se intercambian
+        if (config["horas_publicacion"] is JsonArray { Count: > 0 } lstHoras)
+        {
+            string strAnterior = lstHoras[0]!.GetValue<string>();
+            for (int i = 1; i < lstHoras.Count; i++)
+                if (lstHoras[i]!.GetValue<string>() == strHora) lstHoras[i] = strAnterior;
+            lstHoras[0] = strHora;
+        }
         config["hora_publicacion"] = strHora;
         config["min_minutos"] = iMin;
         config["max_minutos"] = iMax;
