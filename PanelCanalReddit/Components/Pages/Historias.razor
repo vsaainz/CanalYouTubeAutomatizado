@@ -5,28 +5,32 @@
 
 <PageTitle>Historias · Canal Reddit</PageTitle>
 
-<MudPaper Class="pa-4" Elevation="2">
-    <MudText Typo="Typo.h6">Historias (@lstDias.Count)</MudText>
-    <MudText Typo="Typo.body2" Color="Color.Secondary" Class="mb-3">
-        Las que ya tienen carpeta, de la más nueva a la más vieja. La tarea nocturna mira los últimos títulos para no repetir tema ni protagonista.
-    </MudText>
-    <MudTextField T="string" @bind-Value="strFiltro" Placeholder="Buscar (suegra, boda, herencia...)" Adornment="Adornment.Start"
-                  AdornmentIcon="@Icons.Material.Filled.Search" Immediate="true" Variant="Variant.Outlined" Class="mb-3" />
-    <MudTable Items="FuncionFiltrados()" Dense="true" Hover="true" Elevation="0" OnRowClick="@((TableRowClickEventArgs<DiaCanal> e) => navegacion.NavigateTo($"dia/{e.Item!.strId}"))">
-        <HeaderContent>
-            <MudTh>Día</MudTh>
-            <MudTh>Título</MudTh>
-            <MudTh>Estado</MudTh>
-            <MudTh>Visitas</MudTh>
-        </HeaderContent>
-        <RowTemplate>
-            <MudTd Style="white-space:nowrap">@context.Fecha.ToString("ddd dd/MM", cultura)</MudTd>
-            <MudTd>@context.Titulo</MudTd>
-            <MudTd><MudChip T="string" Size="Size.Small" Color="@Inicio.ColorEstado(context)">@context.FuncionTextoEstado()</MudChip></MudTd>
-            <MudTd>@(context.Url.Length > 0 ? servicioVisitas.FuncionVisitas(context.Url)?.lVisitas.ToString("N0", cultura) ?? "—" : "—")</MudTd>
-        </RowTemplate>
-    </MudTable>
-</MudPaper>
+@{ List<DiaCanal> lstVisibles = FuncionFiltrados().ToList(); }
+<header class="cabecera">
+    <h1>@lstVisibles.Count <span>@(lstVisibles.Count == 1 ? "historia" : "historias")@(string.IsNullOrWhiteSpace(strFiltro) ? "" : $" con «{strFiltro}»")</span></h1>
+    <label class="buscador">
+        <MudIcon Icon="@Icons.Material.Filled.Search" />
+        <input type="search" placeholder="Buscar: suegra, boda, herencia…" aria-label="Buscar en los títulos" @bind="strFiltro" @bind:event="oninput" />
+    </label>
+</header>
+
+@if (lstVisibles.Count == 0)
+{
+    <p class="vacio">Ningún título lleva esa palabra. Prueba con otra.</p>
+}
+<ul class="historias">
+    @foreach (DiaCanal dia in lstVisibles)
+    {
+        VisitasVideo? visitas = dia.Url.Length > 0 ? servicioVisitas.FuncionVisitas(dia.Url) : null;
+        <li @key="dia.strId">
+            <a href="@($"dia/{dia.strId}")">
+                <span class="cuadro-mini">@if (dia.bTieneMiniatura) { <img src="@($"media/{dia.strId}/miniatura.jpg")" alt="" loading="lazy" /> } else { <em>Sin miniatura</em> }</span>
+                <span class="titulo">@dia.Titulo<small>@dia.Fecha.ToString("ddd d 'de' MMMM", cultura)@(visitas != null ? $", {visitas.lVisitas.ToString("N0", cultura)} visitas" : "")</small></span>
+                <EtiquetaEstado Dia="dia" />
+            </a>
+        </li>
+    }
+</ul>
 
 @code {
     private readonly CultureInfo cultura = new("es-ES");

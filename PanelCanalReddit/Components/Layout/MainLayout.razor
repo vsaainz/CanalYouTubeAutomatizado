@@ -1,43 +1,96 @@
 @inherits LayoutComponentBase
+@implements IDisposable
+@inject NavigationManager navegacion
 
-<MudThemeProvider IsDarkMode="true" Theme="tema" />
+<MudThemeProvider IsDarkMode="false" Theme="tema" />
 <MudPopoverProvider />
 <MudDialogProvider />
 <MudSnackbarProvider />
 
-<MudLayout>
-    <MudAppBar Elevation="1" Color="Color.Dark">
-        <MudIconButton Icon="@Icons.Material.Filled.Menu" Color="Color.Inherit" Edge="Edge.Start" OnClick="() => bMenuAbierto = !bMenuAbierto" />
-        <img src="logo.png" alt="" style="height:32px;border-radius:50%;margin:0 10px" />
-        <MudText Typo="Typo.h6">LoMejorDeReddit · Vídeo diario</MudText>
-        <MudSpacer />
-        <MudButton Href="https://studio.youtube.com/channel/UCcuhAOTXRnLI3frkY-aUN_w" Target="_blank" Color="Color.Inherit"
-                   StartIcon="@Icons.Custom.Brands.YouTube">Studio</MudButton>
-    </MudAppBar>
-    <MudDrawer @bind-Open="bMenuAbierto" ClipMode="DrawerClipMode.Always" Elevation="1" Variant="@DrawerVariant.Responsive">
-        <MudNavMenu>
-            <MudNavLink Href="" Match="NavLinkMatch.All" Icon="@Icons.Material.Filled.Bolt">En directo</MudNavLink>
-            <MudNavLink Href="cola" Icon="@Icons.Material.Filled.QueuePlayNext">Cola</MudNavLink>
-            <MudNavLink Href="calendario" Icon="@Icons.Material.Filled.CalendarMonth">Calendario</MudNavLink>
-            <MudNavLink Href="shorts" Icon="@Icons.Material.Filled.ContentCut">Shorts</MudNavLink>
-            <MudNavLink Href="gameplay" Icon="@Icons.Material.Filled.SportsEsports">Gameplay y descargas</MudNavLink>
-            <MudNavLink Href="historias" Icon="@Icons.Material.Filled.MenuBook">Historias</MudNavLink>
-            <MudNavLink Href="estadisticas" Icon="@Icons.Material.Filled.QueryStats">Estadísticas</MudNavLink>
-            <MudNavLink Href="competidores" Icon="@Icons.Material.Filled.Groups">Competidores</MudNavLink>
-            <MudNavLink Href="ajustes" Icon="@Icons.Material.Filled.Settings">Ajustes y acciones</MudNavLink>
-        </MudNavMenu>
-    </MudDrawer>
-    <MudMainContent>
-        <div class="pa-4">@Body</div>
-    </MudMainContent>
-</MudLayout>
+<a class="saltar" href="@(navegacion.Uri.Split('#')[0])#contenido">Saltar al contenido</a>
+
+@* Regiduría: la franja negra de arriba. En el móvil solo quedan el logo y Studio; las páginas pasan a la barra de abajo. *@
+<header class="regiduria">
+    <a class="canal" href="" aria-label="LoMejorDeReddit, ir a En directo">
+        <img src="logo.png" alt="" width="34" height="34" />
+        <span>LoMejorDeReddit</span>
+    </a>
+    <nav class="fuentes" aria-label="Páginas">
+        @foreach ((string strRuta, string strNombre, string _) in PAGINAS)
+        {
+            <NavLink href="@strRuta" Match="@(strRuta == "" ? NavLinkMatch.All : NavLinkMatch.Prefix)">@strNombre</NavLink>
+        }
+    </nav>
+    <a class="studio" href="https://studio.youtube.com/channel/UCcuhAOTXRnLI3frkY-aUN_w" target="_blank" rel="noopener">Abrir Studio</a>
+</header>
+
+<main id="contenido" tabindex="-1">@Body</main>
+
+@if (bMasAbierto)
+{
+    <div class="velo" @onclick="() => bMasAbierto = false"></div>
+    <nav class="hoja-mas" aria-label="Más páginas">
+        @foreach ((string strRuta, string strNombre, string strIcono) in PAGINAS.Skip(PAGINAS_EN_BARRA))
+        {
+            <NavLink href="@strRuta"><MudIcon Icon="@strIcono" />@strNombre</NavLink>
+        }
+    </nav>
+}
+<nav class="barra-movil" aria-label="Páginas principales">
+    @foreach ((string strRuta, string strNombre, string strIcono) in PAGINAS.Take(PAGINAS_EN_BARRA))
+    {
+        <NavLink href="@strRuta" Match="@(strRuta == "" ? NavLinkMatch.All : NavLinkMatch.Prefix)"><MudIcon Icon="@strIcono" />@strNombre</NavLink>
+    }
+    <button type="button" class="@(bMasAbierto || bEnPaginaDeMas ? "active" : "")" aria-expanded="@(bMasAbierto ? "true" : "false")" @onclick="() => bMasAbierto = !bMasAbierto">
+        <MudIcon Icon="@Icons.Material.Filled.MoreHoriz" />Más
+    </button>
+</nav>
 
 @code {
-    private bool bMenuAbierto = true;
+    private const int PAGINAS_EN_BARRA = 4;
+    private static readonly (string strRuta, string strNombre, string strIcono)[] PAGINAS =
+    {
+        ("", "En directo", Icons.Material.Filled.Sensors),
+        ("cola", "Cola", Icons.Material.Filled.FormatListNumbered),
+        ("calendario", "Calendario", Icons.Material.Filled.CalendarMonth),
+        ("historias", "Historias", Icons.Material.Filled.MenuBook),
+        ("shorts", "Shorts", Icons.Material.Filled.ContentCut),
+        ("gameplay", "Gameplay", Icons.Material.Filled.SportsEsports),
+        ("estadisticas", "Estadísticas", Icons.Material.Filled.QueryStats),
+        ("competidores", "Competidores", Icons.Material.Filled.Groups),
+        ("ajustes", "Ajustes", Icons.Material.Filled.Tune)
+    };
 
-    // Rojo del canal como color principal.
+    private bool bMasAbierto;
+    private bool bEnPaginaDeMas => PAGINAS.Skip(PAGINAS_EN_BARRA).Any(p => navegacion.ToBaseRelativePath(navegacion.Uri).StartsWith(p.strRuta));
+
+    protected override void OnInitialized() => navegacion.LocationChanged += FuncionAlNavegar;
+
+    private void FuncionAlNavegar(object? origen, LocationChangedEventArgs datos)
+    {
+        bMasAbierto = false;
+        InvokeAsync(StateHasChanged);
+    }
+
+    public void Dispose() => navegacion.LocationChanged -= FuncionAlNavegar;
+
+    // MudBlazor solo pone interruptores, desplegables, tablas y avisos: aquí se le quita su aire de serie.
+    private static readonly string[] LETRA = { "Segoe UI Variable Text", "Segoe UI", "-apple-system", "system-ui", "sans-serif" };
     private readonly MudTheme tema = new()
     {
-        PaletteDark = new PaletteDark { Primary = "#E01B1B", Secondary = "#9E9E9E", AppbarBackground = "#141414" }
+        PaletteLight = new PaletteLight
+        {
+            Primary = "#15191B", PrimaryContrastText = "#FFFFFF", Secondary = "#454D51", Background = "#CFD3D4", Surface = "#F3F4F4",
+            TextPrimary = "#15191B", TextSecondary = "#454D51", ActionDefault = "#15191B", LinesDefault = "#C3C8CA", LinesInputs = "#6B7478",
+            TableLines = "#D6DADB", Success = "#1B7040", Info = "#2447A8", Warning = "#8A5200", Error = "#9E1712", Dark = "#111416"
+        },
+        LayoutProperties = new LayoutProperties { DefaultBorderRadius = "4px" },
+        Typography = new Typography
+        {
+            Default = new DefaultTypography { FontFamily = LETRA, FontSize = "1rem", LetterSpacing = "normal" },
+            Body1 = new Body1Typography { FontFamily = LETRA, LetterSpacing = "normal" },
+            Body2 = new Body2Typography { FontFamily = LETRA, LetterSpacing = "normal" },
+            Button = new ButtonTypography { FontFamily = LETRA, FontWeight = "600", TextTransform = "none", LetterSpacing = "normal", FontSize = ".95rem" }
+        }
     };
 }

@@ -33,3 +33,6 @@ historial.json
 
 # --- Logs ---
 *.log
+
+# Datos inventados que crea crear_demo.py
+/demo/

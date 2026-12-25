@@ -4,50 +4,79 @@
 
 <PageTitle>Estadísticas · Canal Reddit</PageTitle>
 
-<MudGrid Class="mb-3">
-    <MudItem xs="6" md="3"><MudPaper Class="pa-3"><MudText Typo="Typo.caption">Vídeos montados</MudText><MudText Typo="Typo.h5">@lstHechos.Count</MudText></MudPaper></MudItem>
-    <MudItem xs="6" md="3"><MudPaper Class="pa-3"><MudText Typo="Typo.caption">Tiempo medio por vídeo</MudText><MudText Typo="Typo.h5">@ServicioEstadisticas.FuncionTexto(tsMedio)</MudText></MudPaper></MudItem>
-    <MudItem xs="6" md="3"><MudPaper Class="pa-3"><MudText Typo="Typo.caption">Duración media</MudText><MudText Typo="Typo.h5">@ServicioEstadisticas.FuncionTextoDuracion(dDuracionMedia)</MudText></MudPaper></MudItem>
-    <MudItem xs="6" md="3"><MudPaper Class="pa-3"><MudText Typo="Typo.caption">Ordenador por minuto de vídeo</MudText><MudText Typo="Typo.h5">@(dRatioMedio > 0 ? $"{dRatioMedio:0.0} min" : "—")</MudText></MudPaper></MudItem>
-</MudGrid>
+<header class="cabecera">
+    <h1>@ServicioEstadisticas.FuncionTexto(tsMedio) <span>de ordenador por vídeo</span></h1>
+    <p class="resumen">
+        Media de @lstHechos.Count vídeos montados. Cada uno dura @ServicioEstadisticas.FuncionTextoDuracion(dDuracionMedia) de media@(dRatioMedio > 0 ? $": {dRatioMedio.ToString("0.0", cultura)} minutos de ordenador por minuto de vídeo" : "").
+    </p>
+</header>
 
-<MudPaper Class="pa-4" Elevation="2">
-    <MudText Typo="Typo.h6">Tiempo y duración de cada vídeo</MudText>
-    <MudText Typo="Typo.body2" Color="Color.Secondary" Class="mb-3">
-        Voz = lo que tardó Chatterbox (la primera vez; si se reutilizó, no se cuenta otra vez). Montaje = gameplay y vídeo del último montaje.
-        Los que aún no están montados muestran la duración estimada por palabras.
-    </MudText>
-    <MudTable Items="lstVideos" Dense="true" Hover="true" Elevation="0" SortLabel="Ordenar"
+@if (lstHechos.Count > 0)
+{
+    <section class="pantalla grafico" aria-label="Horas de ordenador de cada vídeo">
+        <div class="leyenda">
+            <h2>Horas de ordenador de cada vídeo</h2>
+            <span style="--c:var(--fase-voz)">Voz</span>
+            <span style="--c:var(--fase-montaje)">Montaje</span>
+        </div>
+        <div class="lienzo" style="--maximo:@iMaxHoras">
+            @for (int i = 0; i <= iMaxHoras; i += iMaxHoras > 6 ? 2 : 1)
+            {
+                <span class="guia" style="bottom:@FuncionPorcentaje(i)"><b>@i h</b></span>
+            }
+            <div class="columnas">
+                @foreach (EstadisticaVideo video in lstHechos)
+                {
+                    <a href="@($"dia/{video.Dia.strId}")" aria-label="@FuncionLeerColumna(video)">
+                        <i style="height:@FuncionPorcentaje(video.TiempoMontaje?.TotalHours ?? 0);--c:var(--fase-montaje)"></i>
+                        <i style="height:@FuncionPorcentaje(video.TiempoVoz?.TotalHours ?? 0);--c:var(--fase-voz)"></i>
+                        <span class="globo">
+                            <strong>@ServicioEstadisticas.FuncionTexto(video.TiempoTotal)</strong>
+                            @video.Dia.Fecha.ToString("ddd d MMM", cultura)<br />
+                            Voz @ServicioEstadisticas.FuncionTexto(video.TiempoVoz)<br />Montaje @ServicioEstadisticas.FuncionTexto(video.TiempoMontaje)
+                        </span>
+                    </a>
+                }
+            </div>
+            <span class="extremo">@lstHechos[0].Dia.Fecha.ToString("d MMM", cultura)</span>
+            <span class="extremo derecha">@lstHechos[^1].Dia.Fecha.ToString("d MMM", cultura)</span>
+        </div>
+    </section>
+}
+
+<section class="tabla-web">
+    <MudTable Items="lstVideos" Dense="true" Hover="true" Elevation="0" SortLabel="Ordenar por" Breakpoint="Breakpoint.Sm"
               OnRowClick="@((TableRowClickEventArgs<EstadisticaVideo> e) => navegacion.NavigateTo($"dia/{e.Item!.Dia.strId}"))">
         <HeaderContent>
-            <MudTh><MudTableSortLabel InitialDirection="SortDirection.Descending" SortBy="new Func<EstadisticaVideo, object>(v => v.Dia.strId)">Vídeo</MudTableSortLabel></MudTh>
+            <MudTh><MudTableSortLabel InitialDirection="SortDirection.Descending" SortBy="new Func<EstadisticaVideo, object>(v => v.Dia.strId)">Día</MudTableSortLabel></MudTh>
             <MudTh>Título</MudTh>
             <MudTh><MudTableSortLabel SortBy="new Func<EstadisticaVideo, object>(v => v.Dia.DuracionS)">Duración</MudTableSortLabel></MudTh>
             <MudTh><MudTableSortLabel SortBy="new Func<EstadisticaVideo, object>(v => v.TiempoVoz ?? TimeSpan.Zero)">Voz</MudTableSortLabel></MudTh>
             <MudTh><MudTableSortLabel SortBy="new Func<EstadisticaVideo, object>(v => v.TiempoMontaje ?? TimeSpan.Zero)">Montaje</MudTableSortLabel></MudTh>
             <MudTh><MudTableSortLabel SortBy="new Func<EstadisticaVideo, object>(v => v.TiempoTotal ?? TimeSpan.Zero)">Total</MudTableSortLabel></MudTh>
-            <MudTh>Min. por min.</MudTh>
+            <MudTh>Por minuto</MudTh>
         </HeaderContent>
         <RowTemplate>
-            <MudTd Style="white-space:nowrap">@context.Dia.Fecha.ToString("ddd dd/MM", cultura)@(context.Dia.iOrden > 1 ? $" · {context.Dia.iOrden}" : "")</MudTd>
-            <MudTd>@context.Dia.Titulo</MudTd>
-            <MudTd Style="white-space:nowrap">
+            <MudTd DataLabel="Día" Class="sin-partir">@context.Dia.Fecha.ToString("ddd d MMM", cultura)@(context.Dia.iOrden > 1 ? $", vídeo {context.Dia.iOrden}" : "")</MudTd>
+            <MudTd DataLabel="Título" Class="celda-titulo">@context.Dia.Titulo</MudTd>
+            <MudTd DataLabel="Duración" Class="sin-partir">
                 @if (context.Dia.bDuracionEstimada)
                 {
-                    <span style="opacity:.6">~@Math.Round(context.Dia.DuracionS / 60) min (@context.iPalabras.ToString("N0", cultura) pal.)</span>
+                    <span class="nota">unos @Math.Round(context.Dia.DuracionS / 60) min</span>
                 }
                 else
                 {
                     @ServicioEstadisticas.FuncionTextoDuracion(context.Dia.DuracionS)
                 }
             </MudTd>
-            <MudTd Style="white-space:nowrap">@(context.bVozEnCurso ? "en curso…" : ServicioEstadisticas.FuncionTexto(context.TiempoVoz))</MudTd>
-            <MudTd Style="white-space:nowrap">@ServicioEstadisticas.FuncionTexto(context.TiempoMontaje)@(context.iVecesMontado > 1 ? $" (×{context.iVecesMontado})" : "")</MudTd>
-            <MudTd Style="white-space:nowrap"><b>@ServicioEstadisticas.FuncionTexto(context.TiempoTotal)</b></MudTd>
-            <MudTd>@(context.dRatio.HasValue ? context.dRatio.Value.ToString("0.0", cultura) : "—")</MudTd>
+            <MudTd DataLabel="Voz" Class="sin-partir">@(context.bVozEnCurso ? "en curso…" : ServicioEstadisticas.FuncionTexto(context.TiempoVoz))</MudTd>
+            <MudTd DataLabel="Montaje" Class="sin-partir">@ServicioEstadisticas.FuncionTexto(context.TiempoMontaje)@(context.iVecesMontado > 1 ? $" (×{context.iVecesMontado})" : "")</MudTd>
+            <MudTd DataLabel="Total" Class="sin-partir"><b>@ServicioEstadisticas.FuncionTexto(context.TiempoTotal)</b></MudTd>
+            <MudTd DataLabel="Por minuto" Class="sin-partir">@(context.dRatio.HasValue ? $"{context.dRatio.Value.ToString("0.0", cultura)} min" : "—")</MudTd>
         </RowTemplate>
     </MudTable>
-</MudPaper>
+    <p class="nota">La voz cuenta solo la primera vez que se hizo. El montaje es el último, con el gameplay incluido. Sin montar, la duración se estima por las palabras.</p>
+</section>
 
 @code {
     private readonly CultureInfo cultura = new("es-ES");
@@ -55,6 +84,14 @@
     private List<EstadisticaVideo> lstHechos = new();
     private TimeSpan? tsMedio;
     private double dDuracionMedia, dRatioMedio;
+
+    // Tope del gráfico: la hora entera por encima del vídeo que más tardó.
+    private int iMaxHoras => Math.Max(1, (int)Math.Ceiling(lstHechos.Max(v => v.TiempoTotal!.Value.TotalHours)));
+
+    private string FuncionPorcentaje(double dHoras) => (dHoras / iMaxHoras * 100).ToString("0.##", CultureInfo.InvariantCulture) + "%";
+
+    private string FuncionLeerColumna(EstadisticaVideo video) => $"{video.Dia.Fecha.ToString("d 'de' MMMM", cultura)}: {ServicioEstadisticas.FuncionTexto(video.TiempoTotal)}, "
+        + $"voz {ServicioEstadisticas.FuncionTexto(video.TiempoVoz)} y montaje {ServicioEstadisticas.FuncionTexto(video.TiempoMontaje)}";
 
     protected override void OnInitialized()
     {

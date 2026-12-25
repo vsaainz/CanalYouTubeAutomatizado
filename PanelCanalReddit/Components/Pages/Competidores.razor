@@ -7,87 +7,76 @@
 
 <PageTitle>Competidores · Canal Reddit</PageTitle>
 
-<MudPaper Class="pa-4 mb-3" Elevation="2">
-    <MudText Typo="Typo.h6">Competidores</MudText>
-    <MudText Typo="Typo.body2" Color="Color.Secondary" Class="mb-3">
-        Pega el enlace de un canal (o su @@nombre) para ver sus vídeos. Con <b>+</b> se encarga una historia
-        <b>original</b> con la misma premisa (el tipo de conflicto del título): la tarea de historias la escribe con personajes,
-        hechos y título nuevos, y entra en la cola como un vídeo más. Nunca se transcribe ni se copia el vídeo del otro canal.
-        Reloj = encargado, tick verde = ya hay historia inspirada en él.
-    </MudText>
-    <div class="d-flex align-center" style="gap:8px">
-        <MudTextField T="string" @bind-Value="strNuevo" Placeholder="@("https://www.youtube.com/@canal")" Variant="Variant.Outlined"
-                      Margin="Margin.Dense" Disabled="bCargando" OnKeyUp="@(e => { if (e.Key == "Enter") FuncionAnadir(); })" />
-        <MudButton Variant="Variant.Filled" Color="Color.Primary" StartIcon="@Icons.Material.Filled.Add" OnClick="FuncionAnadir" Disabled="bCargando">Añadir canal</MudButton>
-        <MudButton Variant="Variant.Outlined" StartIcon="@Icons.Material.Filled.Refresh" OnClick="FuncionActualizarTodos" Disabled="bCargando || lstCanales.Count == 0">Actualizar todos</MudButton>
-    </div>
-    @if (bCargando)
-    {
-        <MudProgressLinear Indeterminate="true" Color="Color.Primary" Class="mt-2" />
-        <MudText Typo="Typo.caption">Leyendo los vídeos del canal en YouTube…</MudText>
-    }
-</MudPaper>
+<header class="cabecera">
+    <h1>@lstCanales.Count <span>@(lstCanales.Count == 1 ? "canal vigilado" : "canales vigilados")</span></h1>
+    <p class="resumen">Si una premisa funciona, encárgala: se escribe una historia original, con personajes, hechos y título nuevos. Nunca se copia el vídeo.</p>
+</header>
 
-@if (lstCanales.Count > 0)
+<div class="canales">
+    @foreach (CanalCompetidor canal in lstCanales)
+    {
+        <div class="@(canal.strId == canalActual?.strId ? "elegido" : "")">
+            <button type="button" aria-pressed="@(canal.strId == canalActual?.strId ? "true" : "false")" @onclick="() => FuncionElegir(canal)">
+                <strong>@canal.strNombre</strong>
+                <small>@canal.iVideos vídeos@(canal.lSuscriptores > 0 ? $", {FuncionCorto(canal.lSuscriptores)} suscriptores" : "")</small>
+            </button>
+            <button type="button" class="quitar" aria-label="@($"Quitar {canal.strNombre}")" title="Quitar este canal" @onclick="() => FuncionQuitar(canal)"><MudIcon Icon="@Icons.Material.Filled.Close" Size="Size.Small" /></button>
+        </div>
+    }
+    <form @onsubmit="FuncionAnadir">
+        <input type="text" placeholder="Enlace o @@nombre del canal" aria-label="Enlace o nombre del canal" @bind="strNuevo" @bind:event="oninput" disabled="@bCargando" />
+        <button type="submit" class="boton" disabled="@bCargando">Añadir</button>
+        <button type="button" class="boton boton-suave" @onclick="FuncionActualizarTodos" disabled="@(bCargando || lstCanales.Count == 0)">Actualizar todos</button>
+    </form>
+</div>
+@if (bCargando)
 {
-    <div class="d-flex flex-wrap mb-3" style="gap:6px">
-        @foreach (CanalCompetidor canal in lstCanales)
-        {
-            <MudChip T="string" Color="@(canal.strId == canalActual?.strId ? Color.Primary : Color.Default)"
-                     OnClick="() => FuncionElegir(canal)" OnClose="@(_ => FuncionQuitar(canal))">
-                @canal.strNombre · @canal.iVideos vídeos@(canal.lSuscriptores > 0 ? $" · {FuncionCorto(canal.lSuscriptores)} subs" : "")
-            </MudChip>
-        }
-    </div>
+    <p class="nota" role="status">Leyendo los vídeos del canal en YouTube…</p>
 }
 
 @if (canalActual != null)
 {
-    <MudPaper Class="pa-4" Elevation="2">
-        <div class="d-flex align-center mb-2" style="gap:8px">
-            <MudText Typo="Typo.h6">@canalActual.strNombre</MudText>
-            <MudLink Href="@canalActual.strUrl" Target="_blank" Typo="Typo.body2">abrir en YouTube</MudLink>
-            <MudSpacer />
-            <MudTextField T="string" @bind-Value="strFiltro" Placeholder="Buscar en títulos" Immediate="true" Margin="Margin.Dense"
-                          Adornment="Adornment.Start" AdornmentIcon="@Icons.Material.Filled.Search" Style="max-width:280px" />
+    <section class="tabla-web tabla-premisas">
+        <div class="tabla-cabeza">
+            <h2>@canalActual.strNombre</h2>
+            <a class="enlace" href="@canalActual.strUrl" target="_blank" rel="noopener">Abrir en YouTube</a>
+            <label class="buscador">
+                <MudIcon Icon="@Icons.Material.Filled.Search" />
+                <input type="search" placeholder="Buscar en los títulos" aria-label="Buscar en los títulos" @bind="strFiltro" @bind:event="oninput" />
+            </label>
         </div>
-        <MudTable Items="FuncionFiltrados()" Dense="true" Hover="true" Elevation="0" RowsPerPage="50" SortLabel="Ordenar">
+        <MudTable Items="FuncionFiltrados()" Dense="true" Hover="true" Elevation="0" RowsPerPage="50" SortLabel="Ordenar por" Breakpoint="Breakpoint.Sm">
             <HeaderContent>
-                <MudTh Style="width:56px"></MudTh>
-                <MudTh Style="width:130px"></MudTh>
+                <MudTh></MudTh>
                 <MudTh><MudTableSortLabel SortBy="new Func<VideoCompetidor, object>(v => v.strTitulo)">Título</MudTableSortLabel></MudTh>
                 <MudTh><MudTableSortLabel InitialDirection="SortDirection.Descending" SortBy="new Func<VideoCompetidor, object>(v => v.lVisitas)">Visitas</MudTableSortLabel></MudTh>
                 <MudTh><MudTableSortLabel SortBy="new Func<VideoCompetidor, object>(v => v.iDuracionS)">Duración</MudTableSortLabel></MudTh>
+                <MudTh>Encargo</MudTh>
             </HeaderContent>
             <RowTemplate>
-                <MudTd>
+                <MudTd Class="celda-mini"><span class="cuadro-mini"><img src="@context.strMiniatura" alt="" loading="lazy" /></span></MudTd>
+                <MudTd Class="celda-titulo"><a href="@context.strUrl" target="_blank" rel="noopener">@context.strTitulo</a></MudTd>
+                <MudTd DataLabel="Visitas" Class="sin-partir celda-visitas">@context.lVisitas.ToString("N0", cultura)</MudTd>
+                <MudTd DataLabel="Duración" Class="sin-partir">@ServicioEstadisticas.FuncionTextoDuracion(context.iDuracionS)</MudTd>
+                <MudTd Class="sin-partir celda-encargo">
                     @if (dicHechos.TryGetValue(context.strId, out string? strDia))
                     {
-                        <MudTooltip Text="@($"Ya hay historia inspirada en él ({strDia})")">
-                            <MudIconButton Icon="@Icons.Material.Filled.CheckCircle" Color="Color.Success" OnClick="@(() => navegacion.NavigateTo($"dia/{strDia}"))" />
-                        </MudTooltip>
+                        <button class="boton boton-texto" title="@($"Ya hay una historia inspirada en él ({strDia})")" @onclick="@(() => navegacion.NavigateTo($"dia/{strDia}"))"><MudIcon Icon="@Icons.Material.Filled.Check" Size="Size.Small" />Ver la historia</button>
                     }
                     else if (setEncargados.Contains(context.strId))
                     {
-                        <MudTooltip Text="Encargado: se escribirá en la próxima pasada de la tarea. Pulsa para cancelar.">
-                            <MudIconButton Icon="@Icons.Material.Filled.HourglassTop" Color="Color.Warning" OnClick="() => FuncionCancelar(context)" />
-                        </MudTooltip>
+                        <button class="boton" title="Se escribirá en la próxima pasada de la tarea. Pulsa para cancelarlo." @onclick="() => FuncionCancelar(context)"><MudIcon Icon="@Icons.Material.Filled.HourglassTop" Size="Size.Small" />Cancelar encargo</button>
                     }
                     else
                     {
-                        <MudTooltip Text="Encargar una historia original con esta premisa">
-                            <MudIconButton Icon="@Icons.Material.Filled.AddCircle" Color="Color.Primary" OnClick="() => FuncionEncargar(context)" />
-                        </MudTooltip>
+                        <button class="boton boton-suave" title="Encargar una historia original con esta premisa" @onclick="() => FuncionEncargar(context)">Encargar</button>
                     }
                 </MudTd>
-                <MudTd><img src="@context.strMiniatura" alt="" loading="lazy" style="width:120px;border-radius:4px;display:block" /></MudTd>
-                <MudTd><MudLink Href="@context.strUrl" Target="_blank" Color="Color.Inherit">@context.strTitulo</MudLink></MudTd>
-                <MudTd Style="white-space:nowrap">@context.lVisitas.ToString("N0", cultura)</MudTd>
-                <MudTd Style="white-space:nowrap">@ServicioEstadisticas.FuncionTextoDuracion(context.iDuracionS)</MudTd>
             </RowTemplate>
-            <PagerContent><MudTablePager RowsPerPageString="Por página" /></PagerContent>
+            <NoRecordsContent><p class="vacio">Ningún título lleva esa palabra.</p></NoRecordsContent>
+            <PagerContent><MudTablePager RowsPerPageString="Por página" InfoFormat="{first_item} a {last_item} de {all_items}" /></PagerContent>
         </MudTable>
-    </MudPaper>
+    </section>
 }
 
 @code {

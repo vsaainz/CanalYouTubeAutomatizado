@@ -7,80 +7,57 @@
 
 <PageTitle>Shorts · Canal Reddit</PageTitle>
 
-<MudGrid>
-    <MudItem xs="12" lg="4">
-        <MudPaper Class="pa-4" Elevation="2">
-            <MudText Typo="Typo.h6" Class="mb-1">Shorts automáticos</MudText>
-            <MudText Typo="Typo.body2" Color="Color.Secondary" Class="mb-3">
-                Cada noche (22:30) se crea en Studio un Short de cada vídeo ya publicado, con «Clips y Shorts → Nuevo Short».
-                El Short lo recorta y procesa YouTube.
-            </MudText>
-            <MudSwitch T="bool" @bind-Value="bActivo" Color="Color.Primary" Label="Crear Shorts cada día" Class="mb-2" />
-            <MudText Typo="Typo.subtitle2">Trozo del Short</MudText>
-            <MudRadioGroup T="string" @bind-Value="strModo">
-                <MudRadio T="string" Value="@("sugerido")" Color="Color.Primary">Sugerido por YouTube (el primer recorte que propone, con su título)</MudRadio>
-                <MudRadio T="string" Value="@("principio")" Color="Color.Primary">Principio del vídeo (hasta el final de la frase antes de 58 s)</MudRadio>
-            </MudRadioGroup>
-            <MudNumericField T="int" @bind-Value="iMaxPorEjecucion" Label="Máximo de Shorts por noche" Variant="Variant.Outlined" Min="1" Max="10" Class="mt-3" />
-            <MudSwitch T="bool" @bind-Value="bSubtitulosYoutube" Color="Color.Primary" Class="mt-2"
-                       Label="Añadir también los subtítulos automáticos de YouTube (los vídeos ya llevan los suyos)" />
-            <MudButton Variant="Variant.Filled" Color="Color.Primary" Class="mt-3" OnClick="FuncionGuardar" StartIcon="@Icons.Material.Filled.Save">Guardar</MudButton>
-        </MudPaper>
+<header class="cabecera">
+    <h1>@lstFilas.Count(f => f.strEstado == "publicado") <span>Shorts publicados</span></h1>
+    <p class="resumen">Cada noche a las 22:30 se saca en Studio un Short de cada vídeo ya publicado. El recorte lo hace YouTube.</p>
+    <div class="mandos">
+        @if (HayShortEnMarcha()) { <span class="nota">Trabajando en Studio…</span> }
+        <button class="boton" disabled="@HayShortEnMarcha()" title="Los vídeos publicados hace más de una hora. Espera si la cola está subiendo un vídeo." @onclick="@(() => FuncionLanzar("shorts"))">
+            Crear @(lstFilas.Count(f => f.strEstado == "pendiente") is int iPendientes and > 0 ? (iPendientes == 1 ? "el pendiente" : $"los {iPendientes} pendientes") : "pendientes")
+        </button>
+    </div>
+</header>
 
-        <MudPaper Class="pa-4 mt-4" Elevation="2">
-            <MudText Typo="Typo.h6" Class="mb-2">Hacer ahora</MudText>
-            <MudText Typo="Typo.body2" Color="Color.Secondary" Class="mb-2">
-                Crea ya los Shorts pendientes (los vídeos publicados hace más de una hora). Espera si la cola está subiendo un vídeo.
-            </MudText>
-            <div class="d-flex align-center" style="gap:8px">
-                <MudButton Variant="Variant.Filled" Color="Color.Primary" StartIcon="@Icons.Material.Filled.ContentCut"
-                           OnClick="@(() => FuncionLanzar("shorts"))" Disabled="@HayShortEnMarcha()">Crear pendientes</MudButton>
-                @if (HayShortEnMarcha()) { <MudProgressCircular Indeterminate="true" Size="Size.Small" /><MudText Typo="Typo.body2">Trabajando en Studio...</MudText> }
-            </div>
-        </MudPaper>
-    </MudItem>
+<div class="dos-columnas">
+    <section>
+        <ul class="cortes">
+            @foreach (FilaShort fila in lstFilas)
+            {
+                <li class="corte-@fila.strEstado" @key="fila.strDia">
+                    <a class="vertical" href="@($"dia/{fila.strDia}")" tabindex="-1" aria-hidden="true"><img src="@($"media/{fila.strDia}/miniatura.jpg")" alt="" loading="lazy" /></a>
+                    <div class="titulo">
+                        <a href="@fila.strUrlVideo" target="_blank" rel="noopener">@fila.strTituloVideo</a>
+                        <small>Vídeo del @Dia.FuncionFechaLegible(fila.strPublicacion)</small>
+                        @if (fila.strError.Length > 0) { <small class="fallo">@fila.strError</small> }
+                    </div>
+                    <div class="resultado">
+                        <span class="estado estado-@ClaseEstado(fila.strEstado)"><i aria-hidden="true"></i>@TextoEstado(fila.strEstado)</span>
+                        @if (fila.strUrlShort.Length > 0) { <a class="enlace" href="@fila.strUrlShort" target="_blank" rel="noopener" title="@fila.strTituloShort">Ver el Short</a> }
+                        @if (fila.strModo.Length > 0) { <small>@(fila.strModo == "sugerido" ? "Trozo sugerido" : "Principio del vídeo")</small> }
+                        @if (fila.strEstado is "pendiente" or "error" or "borrador")
+                        {
+                            <button class="boton boton-suave" disabled="@HayShortEnMarcha()" @onclick="@(() => FuncionLanzar("short_" + fila.strDia, fila.strDia))">@(fila.strEstado == "pendiente" ? "Hacer ahora" : "Reintentar")</button>
+                        }
+                    </div>
+                </li>
+            }
+        </ul>
+    </section>
 
-    <MudItem xs="12" lg="8">
-        <MudPaper Class="pa-4" Elevation="2">
-            <MudText Typo="Typo.h6" Class="mb-2">Shorts por vídeo (@lstFilas.Count(f => f.strEstado == "publicado") publicados · @lstFilas.Count(f => f.strEstado == "pendiente") pendientes)</MudText>
-            <MudSimpleTable Dense="true" Hover="true">
-                <thead>
-                    <tr><th>Vídeo</th><th>Publicación</th><th>Short</th><th></th></tr>
-                </thead>
-                <tbody>
-                    @foreach (FilaShort fila in lstFilas)
-                    {
-                        <tr>
-                            <td style="max-width:380px">
-                                <MudLink Href="@fila.strUrlVideo" Target="_blank" Typo="Typo.body2">@fila.strTituloVideo</MudLink>
-                                <MudText Typo="Typo.caption" Color="Color.Secondary" Class="d-block">@fila.strDia</MudText>
-                            </td>
-                            <td><MudText Typo="Typo.body2">@fila.strPublicacion</MudText></td>
-                            <td style="max-width:320px">
-                                <MudChip T="string" Size="Size.Small" Color="@ColorEstado(fila.strEstado)">@TextoEstado(fila.strEstado)</MudChip>
-                                @if (fila.strUrlShort.Length > 0)
-                                {
-                                    <MudLink Href="@fila.strUrlShort" Target="_blank" Typo="Typo.caption" Class="d-block">@(fila.strTituloShort.Length > 0 ? fila.strTituloShort : fila.strUrlShort)</MudLink>
-                                }
-                                @if (fila.strModo.Length > 0) { <MudText Typo="Typo.caption" Color="Color.Secondary">@fila.strModo · @fila.strFecha</MudText> }
-                                @if (fila.strError.Length > 0) { <MudText Typo="Typo.caption" Color="Color.Error" Class="d-block">@fila.strError</MudText> }
-                            </td>
-                            <td>
-                                @if (fila.strEstado is "pendiente" or "error" or "borrador")
-                                {
-                                    <MudButton Size="Size.Small" Variant="Variant.Outlined" Color="Color.Primary"
-                                               Disabled="@HayShortEnMarcha()" OnClick="@(() => FuncionLanzar("short_" + fila.strDia, fila.strDia))">
-                                        @(fila.strEstado == "pendiente" ? "Hacer ahora" : "Reintentar")
-                                    </MudButton>
-                                }
-                            </td>
-                        </tr>
-                    }
-                </tbody>
-            </MudSimpleTable>
-        </MudPaper>
-    </MudItem>
-</MudGrid>
+    <aside class="hoja">
+        <h2>Cómo se hacen</h2>
+        <MudSwitch T="bool" @bind-Value="bActivo" Color="Color.Primary" Label="Crear Shorts cada noche" />
+        <h3>Qué trozo se usa</h3>
+        <MudRadioGroup T="string" @bind-Value="strModo">
+            <MudRadio T="string" Value="@("sugerido")" Color="Color.Primary">El que sugiere YouTube, con su título</MudRadio>
+            <MudRadio T="string" Value="@("principio")" Color="Color.Primary">El principio, hasta la última frase antes de 58 s</MudRadio>
+        </MudRadioGroup>
+        <MudNumericField T="int" @bind-Value="iMaxPorEjecucion" Label="Máximo por noche" Variant="Variant.Outlined" Min="1" Max="10" />
+        <MudSwitch T="bool" @bind-Value="bSubtitulosYoutube" Color="Color.Primary" Label="Añadir también los subtítulos de YouTube" />
+        <p class="nota">Los vídeos ya llevan los suyos.</p>
+        <button class="boton" @onclick="FuncionGuardar">Guardar cambios</button>
+    </aside>
+</div>
 
 @code {
     private record FilaShort(string strDia, string strTituloVideo, string strUrlVideo, string strPublicacion, string strEstado,
@@ -167,14 +144,13 @@
         avisos.Add("Guardado: se usa en el siguiente Short.", Severity.Success);
     }
 
-    private static Color ColorEstado(string strEstado) => strEstado switch
+    /// <summary>Misma forma y color que los estados de los vídeos.</summary>
+    private static string ClaseEstado(string strEstado) => strEstado switch
     {
-        "publicado" => Color.Success,
-        "ya_tenia" => Color.Info,
-        "error" => Color.Error,
-        "borrador" => Color.Warning,
-        "pendiente" => Color.Primary,
-        _ => Color.Default
+        "publicado" or "ya_tenia" => "publicado",
+        "error" => "error",
+        "borrador" or "pendiente" => "programado",
+        _ => "historia"
     };
 
     private static string TextoEstado(string strEstado) => strEstado switch
@@ -184,7 +160,7 @@
         "error" => "Error",
         "borrador" => "Borrador sin publicar",
         "pendiente" => "Pendiente",
-        "espera" => "El vídeo aún no se ha publicado",
+        "espera" => "Aún no toca",
         _ => strEstado
     };
 

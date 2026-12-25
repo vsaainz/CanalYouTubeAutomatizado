@@ -1,0 +1,22 @@
+@* Estado de un vídeo, siempre igual en todo el panel: forma + texto, no solo color. *@
+<span class="estado estado-@strClase">
+    @if (strClase == "proceso") { <BarrasMini Estado="Dia.Estado" /> } else { <i aria-hidden="true"></i> }
+    @(strClase == "proceso" ? strFase : Dia.FuncionTextoEstado())
+</span>
+
+@code {
+    [Parameter, EditorRequired] public DiaCanal Dia { get; set; } = new();
+
+    private string strFase => ServicioCanal.NOMBRES_FASES.GetValueOrDefault(Dia.Estado?.Fase ?? "", Dia.FuncionTextoEstado())
+                              + (Dia.Estado?.Porcentaje > 0 ? $" {Dia.Estado.Porcentaje:0} %" : "");
+
+    private string strClase => Dia.FuncionTextoEstado() switch
+    {
+        "Publicado" => "publicado",
+        "Programado" => "programado",
+        "Error" => "error",
+        "En proceso" => "proceso",
+        "Historia lista" => "historia",
+        _ => "vacio"
+    };
+}

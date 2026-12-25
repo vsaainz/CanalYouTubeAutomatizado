@@ -6,84 +6,58 @@
 
 <PageTitle>Gameplay · Canal Reddit</PageTitle>
 
-<MudGrid>
-    <MudItem xs="12" lg="5">
-        <MudPaper Class="pa-4" Elevation="2">
-            <MudText Typo="Typo.h6">Añadir vídeos de YouTube</MudText>
-            <MudText Typo="Typo.body2" Color="Color.Secondary" Class="mb-2">
-                Pega una o varias URLs (una por línea). Mejor vídeos largos (más de 25 min) sin comentarios ni música:
-                Minecraft parkour, longplays, «no copyright gameplay»... Se descarga solo la imagen, hasta 1080p.
-            </MudText>
-            <MudTextField T="string" @bind-Value="strUrls" Lines="5" Variant="Variant.Outlined" Immediate="true"
-                          Placeholder="https://www.youtube.com/watch?v=..." />
-            <div class="d-flex align-center mt-2" style="gap:8px">
-                <MudButton Variant="Variant.Filled" Color="Color.Primary" StartIcon="@Icons.Material.Filled.Download"
-                           OnClick="FuncionDescargar" Disabled="@string.IsNullOrWhiteSpace(strUrls)">Descargar</MudButton>
-                @if (bDescargando) { <MudProgressCircular Indeterminate="true" Size="Size.Small" /><MudText Typo="Typo.body2">Descargando...</MudText> }
-            </div>
-        </MudPaper>
+<header class="cabecera">
+    <h1>@lstClips.Sum(c => c.dDuracionMin / 60).ToString("0") h <span>de gameplay guardado</span></h1>
+    <p class="resumen">@lstClips.Count clips, @lstClips.Sum(c => c.dTamanoGB).ToString("0.0", cultura) GB. Cada clip descansa 7 días antes de repetirse.</p>
+</header>
 
-        <MudPaper Class="pa-4 mt-4" Elevation="2">
-            <MudText Typo="Typo.h6" Class="mb-2">Descargas</MudText>
-            @if (lstDescargas.Count == 0) { <MudText Color="Color.Secondary">Todavía no se ha descargado nada desde el panel.</MudText> }
+<div class="dos-columnas">
+    <section>
+        <ul class="cintas">
+            @foreach (ClipGameplay clip in lstClips)
+            {
+                <li class="@(clip.bVetado ? "vetada" : "")" @key="clip.Archivo">
+                    <div class="titulo">
+                        <a href="@clip.Url" target="_blank" rel="noopener">@(clip.Titulo.Length > 0 ? clip.Titulo : clip.Archivo)</a>
+                        <small>@clip.Canal, @FuncionUso(clip)</small>
+                    </div>
+                    <span class="metraje"><i style="width:@((clip.dDuracionMin / dMasLargo * 100).ToString("0.0", CultureInfo.InvariantCulture))%"></i></span>
+                    <span class="minutos">@clip.dDuracionMin.ToString("0") min</span>
+                    <MudSwitch T="bool" Value="@clip.bVetado" Color="Color.Error" Label="Vetar" ValueChanged="@(b => FuncionVetar(clip.Archivo, b))" />
+                </li>
+            }
+        </ul>
+        <p class="nota">Si un vídeo recibe una reclamación por su gameplay, veta ese clip y no se volverá a usar.</p>
+    </section>
+
+    <aside class="hoja">
+        <h2>Añadir clips</h2>
+        <p>Pega enlaces de YouTube, uno por línea. Mejor largos (más de 25 minutos), sin comentarios ni música. Se baja solo la imagen, hasta 1080p.</p>
+        <textarea rows="4" aria-label="Enlaces de YouTube" placeholder="https://www.youtube.com/watch?v=…" @bind="strUrls" @bind:event="oninput"></textarea>
+        <button class="boton" @onclick="FuncionDescargar" disabled="@string.IsNullOrWhiteSpace(strUrls)">Descargar</button>
+
+        <h2>Descargas</h2>
+        @if (lstDescargas.Count == 0) { <p>Todavía no se ha descargado nada desde el panel.</p> }
+        <ul class="descargas">
             @foreach (DescargaGameplay descarga in lstDescargas.Take(25))
             {
-                <div class="my-3">
-                    <div class="d-flex justify-space-between align-center" style="gap:8px">
-                        <MudText Typo="Typo.body2" Style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap">
-                            <b>@(descarga.Titulo.Length > 0 ? descarga.Titulo : descarga.Url)</b>
-                        </MudText>
-                        <MudChip T="string" Size="Size.Small" Color="@ColorDescarga(descarga.Estado)">@descarga.Estado</MudChip>
-                    </div>
-                    <MudText Typo="Typo.caption" Color="Color.Secondary">
-                        @descarga.Canal @(descarga.DuracionS > 0 ? $"· {descarga.DuracionS / 60} min" : "")
-                        @if (descarga.DuracionS is > 0 and < 1500) { <span style="color:#ffb74d"> · corto: se repetirá en bucle</span> }
-                    </MudText>
-                    @if (descarga.Estado == "descargando")
-                    {
-                        <MudProgressLinear Color="Color.Primary" Value="@descarga.Porcentaje" Size="Size.Medium" Rounded="true" Class="mt-1">
-                            <MudText Typo="Typo.caption">@descarga.Porcentaje.ToString("0")%</MudText>
-                        </MudProgressLinear>
-                    }
-                    @if (descarga.Error.Length > 0) { <MudText Typo="Typo.caption" Color="Color.Error">@descarga.Error</MudText> }
-                </div>
+                <li>
+                    <span class="estado estado-@ClaseDescarga(descarga.Estado)"><i aria-hidden="true"></i>@FuncionMayuscula(descarga.Estado)@(descarga.Estado == "descargando" ? $" {descarga.Porcentaje:0} %" : "")</span>
+                    <strong>@(descarga.Titulo.Length > 0 ? descarga.Titulo : descarga.Url)</strong>
+                    @if (descarga.Estado == "descargando") { <progress max="100" value="@descarga.Porcentaje.ToString("0", CultureInfo.InvariantCulture)" aria-label="Progreso de la descarga"></progress> }
+                    <small>
+                        @descarga.Canal@(descarga.DuracionS > 0 ? $", {descarga.DuracionS / 60} min" : "")@(descarga.DuracionS is > 0 and < 1500 ? ". Es corto: se repetirá en bucle" : "")
+                    </small>
+                    @if (descarga.Error.Length > 0) { <small class="fallo">@descarga.Error</small> }
+                </li>
             }
-        </MudPaper>
-    </MudItem>
-
-    <MudItem xs="12" lg="7">
-        <MudPaper Class="pa-4" Elevation="2">
-            <div class="d-flex align-center mb-2">
-                <MudText Typo="Typo.h6">Biblioteca (@lstClips.Count clips · @lstClips.Sum(c => c.dDuracionMin / 60).ToString("0") h · @lstClips.Sum(c => c.dTamanoGB).ToString("0.0") GB)</MudText>
-            </div>
-            <MudText Typo="Typo.body2" Color="Color.Secondary" Class="mb-2">
-                Un clip no se repite en 7 días. Si un vídeo recibe una reclamación de copyright por su gameplay, veta ese clip.
-            </MudText>
-            <MudTable Items="lstClips" Dense="true" Hover="true" Elevation="0">
-                <HeaderContent>
-                    <MudTh>Clip</MudTh>
-                    <MudTh>Duración</MudTh>
-                    <MudTh>Último uso</MudTh>
-                    <MudTh>Vetado</MudTh>
-                </HeaderContent>
-                <RowTemplate>
-                    <MudTd>
-                        <MudText Typo="Typo.body2"><b>@context.Canal</b></MudText>
-                        <MudLink Href="@context.Url" Target="_blank" Typo="Typo.caption">@(context.Titulo.Length > 0 ? context.Titulo : context.Archivo)</MudLink>
-                    </MudTd>
-                    <MudTd>@context.dDuracionMin.ToString("0") min</MudTd>
-                    <MudTd>@(context.UltimoUso?.ToString("dd/MM") ?? "nunca")</MudTd>
-                    <MudTd>
-                        <MudSwitch T="bool" Value="@context.bVetado" Color="Color.Error"
-                                   ValueChanged="@(b => FuncionVetar(context.Archivo, b))" />
-                    </MudTd>
-                </RowTemplate>
-            </MudTable>
-        </MudPaper>
-    </MudItem>
-</MudGrid>
+        </ul>
+    </aside>
+</div>
 
 @code {
+    private readonly CultureInfo cultura = new("es-ES");
+    private double dMasLargo => Math.Max(1, lstClips.Select(c => c.dDuracionMin).DefaultIfEmpty(1).Max());
     private string strUrls = "";
     private List<DescargaGameplay> lstDescargas = new();
     private List<ClipGameplay> lstClips = new();
@@ -130,13 +104,18 @@
         avisos.Add(bVetar ? $"{strArchivo} vetado: no se volverá a usar." : $"{strArchivo} vuelve a estar disponible.", Severity.Info);
     }
 
-    private static Color ColorDescarga(string strEstado) => strEstado switch
+    private static string ClaseDescarga(string strEstado) => strEstado switch
     {
-        "hecho" => Color.Success,
-        "error" => Color.Error,
-        "descargando" => Color.Warning,
-        _ => Color.Default
+        "hecho" => "publicado",
+        "error" => "error",
+        "descargando" => "programado",
+        _ => "historia"
     };
+
+    private static string FuncionMayuscula(string str) => str.Length == 0 ? "" : char.ToUpper(str[0]) + str[1..];
+
+    private static string FuncionUso(ClipGameplay clip) => clip.bVetado ? "vetado" : clip.UltimoUso == null ? "sin usar"
+        : clip.UltimoUso > DateOnly.FromDateTime(DateTime.Today) ? $"reservado para el {clip.UltimoUso:dd/MM}" : $"usado el {clip.UltimoUso:dd/MM}";
 
     public void Dispose() => temporizador?.Dispose();
 }

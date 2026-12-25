@@ -1,65 +1,66 @@
-@* Pasos del proceso nocturno con la fase actual, su barra de progreso y el tiempo restante. *@
+@* La carta de ajuste: las 8 fases son las 8 barras de color y se van llenando mientras se hace el vídeo. *@
 
 @if (Estado == null)
 {
-    <MudText Color="Color.Secondary">Todavía no ha empezado.</MudText>
+    <p class="nota">Todavía no ha empezado.</p>
 }
 else
 {
-    <div class="pasos">
-        @foreach (string strFase in ServicioCanal.FASES)
+    <div class="carta @(bEnMarcha ? "en-marcha" : "")">
+        <ol class="barras">
+            @foreach (string strFase in ServicioCanal.FASES)
+            {
+                string strClase = FuncionClasePaso(strFase);
+                double dAltura = strClase == "hecho" ? 100 : strClase == "actual" ? Math.Max(3, Estado.Porcentaje) : strClase == "fallo" ? 100 : 0;
+                <li class="@strClase" style="--c:var(--fase-@strFase);--alto:@dAltura.ToString("0.0", CultureInfo.InvariantCulture)%">
+                    <div class="tubo"><div class="luz"></div></div>
+                    <span class="nombre">@ServicioCanal.NOMBRES_FASES[strFase]<span class="solo-lector">@FuncionLeer(strClase)</span></span>
+                </li>
+            }
+        </ol>
+
+        @if (Estado.Fase == "error")
         {
-            string strClase = FuncionClasePaso(strFase);
-            <div class="paso @strClase">
-                <div class="bolita">
-                    @if (strClase == "hecho") { <MudIcon Icon="@Icons.Material.Filled.Check" Size="Size.Small" /> }
-                    else if (strClase == "fallo") { <MudIcon Icon="@Icons.Material.Filled.Close" Size="Size.Small" /> }
-                    else { @(Array.IndexOf(ServicioCanal.FASES, strFase) + 1) }
-                </div>
-                <div class="nombre">@ServicioCanal.NOMBRES_FASES[strFase]</div>
+            <div class="parte parte-error" role="alert">
+                <strong>Falló en @ServicioCanal.NOMBRES_FASES.GetValueOrDefault(Estado.FaseFallida ?? "", Estado.FaseFallida ?? "una fase")</strong>
+                <p>@Estado.Error</p>
+            </div>
+        }
+        else if (Estado.Fase == "programado")
+        {
+            <div class="parte"><strong>@(bPublicado ? "Publicado" : "Listo")</strong><p>@(bPublicado ? "Las 8 fases terminadas." : Estado.Detalle)</p></div>
+        }
+        else
+        {
+            <div class="parte" style="--c:var(--fase-@Estado.Fase)">
+                <strong>@ServicioCanal.NOMBRES_FASES.GetValueOrDefault(Estado.Fase, Estado.Fase) @Estado.Porcentaje.ToString("0", cultura) %</strong>
+                <p>
+                    @if (Estado.Detalle.Length > 0) { <span>@Estado.Detalle. </span> }
+                    @if (bEnMarcha)
+                    {
+                        @if (tsRestante != null) { <span>Quedan unos @FuncionTexto(tsRestante.Value) de esta fase. </span> }
+                    }
+                    else if (Estado.Fase == "subida" && Estado.Porcentaje == 0)
+                    {
+                        <span>Listo, esperando la subida. </span>
+                    }
+                    else
+                    {
+                        <span>Parado, sin novedades desde las @Estado.Actualizado?.ToString("HH:mm"). </span>
+                    }
+                    @if (Estado.Inicio != null) { <span>Empezó a las @Estado.Inicio.Value.ToString("HH:mm"), hace @FuncionTexto(DateTime.Now - Estado.Inicio.Value).</span> }
+                </p>
             </div>
         }
     </div>
-
-    @if (Estado.Fase == "error")
-    {
-        <MudAlert Severity="Severity.Error" Class="mt-3">Falló en «@Estado.FaseFallida»: @Estado.Error</MudAlert>
-    }
-    else if (Estado.Fase == "programado")
-    {
-        <MudAlert Severity="Severity.Success" Class="mt-3">@Estado.Detalle</MudAlert>
-    }
-    else
-    {
-        <div class="mt-4">
-            <div class="d-flex justify-space-between">
-                <MudText Typo="Typo.subtitle1"><b>@ServicioCanal.NOMBRES_FASES.GetValueOrDefault(Estado.Fase, Estado.Fase)</b> · @Estado.Detalle</MudText>
-                <MudText Typo="Typo.subtitle1"><b>@Estado.Porcentaje.ToString("0.0")%</b></MudText>
-            </div>
-            <MudProgressLinear Color="Color.Primary" Value="@Estado.Porcentaje" Size="Size.Large" Rounded="true" Striped="@bEnMarcha" Class="my-2" />
-            <MudText Typo="Typo.body2" Color="Color.Secondary">
-                @if (bEnMarcha)
-                {
-                    <span>En marcha · </span>
-                    @if (tsRestante != null) { <span>quedan unos @FuncionTexto(tsRestante.Value) de esta fase · </span> }
-                }
-                else if (Estado.Fase == "subida" && Estado.Porcentaje == 0)
-                {
-                    <span>Listo, esperando la subida · </span>
-                }
-                else
-                {
-                    <span>Parado (sin novedades desde @Estado.Actualizado?.ToString("HH:mm")) · </span>
-                }
-                @if (Estado.Inicio != null) { <span>empezó a las @Estado.Inicio.Value.ToString("HH:mm") (hace @FuncionTexto(DateTime.Now - Estado.Inicio.Value))</span> }
-            </MudText>
-        </div>
-    }
 }
 
 @code {
     [Parameter] public EstadoDia? Estado { get; set; }
+    /// <summary>Ya pasó su hora: cambia «Listo, se publica el…» por «Publicado».</summary>
+    [Parameter] public bool bPublicado { get; set; }
 
+    private readonly CultureInfo cultura = new("es-ES");
     private bool bEnMarcha => ServicioCanal.FuncionEstaEnMarcha(Estado);
     private TimeSpan? tsRestante => ServicioCanal.FuncionTiempoRestante(Estado);
 
@@ -71,6 +72,8 @@ else
         if (Estado.FasesHechas.Contains(strFase)) return "hecho";
         return strFase == Estado.Fase ? "actual" : "";
     }
+
+    private static string FuncionLeer(string strClase) => strClase switch { "hecho" => ": hecha", "actual" => ": en curso", "fallo" => ": falló", _ => ": pendiente" };
 
     private static string FuncionTexto(TimeSpan ts) => ts.TotalHours >= 1 ? $"{(int)ts.TotalHours} h {ts.Minutes} min" : $"{Math.Max(1, (int)ts.TotalMinutes)} min";
 }

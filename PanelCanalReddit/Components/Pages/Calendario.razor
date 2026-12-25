@@ -5,47 +5,48 @@
 
 <PageTitle>Calendario · Canal Reddit</PageTitle>
 
-<div class="d-flex align-center mb-3" style="gap:8px">
-    <MudIconButton Icon="@Icons.Material.Filled.ChevronLeft" OnClick="() => FuncionCambiarMes(-1)" />
-    <MudText Typo="Typo.h5" Style="min-width:220px;text-align:center">@cultura.TextInfo.ToTitleCase(dtMes.ToString("MMMM yyyy", cultura))</MudText>
-    <MudIconButton Icon="@Icons.Material.Filled.ChevronRight" OnClick="() => FuncionCambiarMes(1)" />
-    <MudButton Variant="Variant.Text" OnClick="FuncionIrAHoy">Hoy</MudButton>
-    <MudSpacer />
-    <MudChip T="string" Size="Size.Small" Color="Color.Success">Publicado</MudChip>
-    <MudChip T="string" Size="Size.Small" Color="Color.Info">Programado</MudChip>
-    <MudChip T="string" Size="Size.Small" Color="Color.Warning">En proceso</MudChip>
-    <MudChip T="string" Size="Size.Small" Color="Color.Error">Error</MudChip>
-</div>
+<header class="cabecera">
+    <h1>@cultura.TextInfo.ToTitleCase(dtMes.ToString("MMMM", cultura)) <span>@dtMes.Year</span></h1>
+    <div class="mandos">
+        <button class="boton boton-suave boton-icono" aria-label="Mes anterior" @onclick="() => FuncionCambiarMes(-1)"><MudIcon Icon="@Icons.Material.Filled.ChevronLeft" /></button>
+        <button class="boton boton-suave" @onclick="FuncionIrAHoy">Hoy</button>
+        <button class="boton boton-suave boton-icono" aria-label="Mes siguiente" @onclick="() => FuncionCambiarMes(1)"><MudIcon Icon="@Icons.Material.Filled.ChevronRight" /></button>
+    </div>
+</header>
 
-<div class="calendario">
-    @foreach (string strDia in new[] { "lun", "mar", "mié", "jue", "vie", "sáb", "dom" })
+@{ List<DiaCanal> lstMes = dicDias.Where(p => p.Key.Year == dtMes.Year && p.Key.Month == dtMes.Month).SelectMany(p => p.Value).ToList(); }
+<p class="resumen">@(lstMes.Count == 0 ? "Este mes no tiene vídeos." : FuncionResumen(lstMes))</p>
+
+@* El muro de monitores: cada día con vídeo es una pantalla encendida. *@
+<div class="muro">
+    @foreach (string strDia in new[] { "Lunes", "Martes", "Miércoles", "Jueves", "Viernes", "Sábado", "Domingo" })
     {
-        <div class="cabecera-dia">@strDia</div>
+        <div class="muro-dia">@strDia</div>
     }
     @foreach (DateOnly dtDia in FuncionDiasCuadricula())
     {
         bool bFuera = dtDia.Month != dtMes.Month;
-        List<DiaCanal> lstVideos = dicDias.GetValueOrDefault(dtDia) ?? new();
-        <div class="celda @(bFuera ? "fuera" : "") @(dtDia == dtHoy ? "hoy" : "")"
-             @onclick="@(() => { if (!bFuera) navegacion.NavigateTo($"dia/{dtDia:yyyy-MM-dd}"); })">
-            <div class="d-flex justify-space-between align-center">
-                <span class="numero">@dtDia.Day</span>
-                @if (lstVideos.Count > 1) { <span class="cuantos">@lstVideos.Count vídeos</span> }
-            </div>
+        List<DiaCanal> lstVideos = bFuera ? new() : dicDias.GetValueOrDefault(dtDia) ?? new();
+        <div class="monitor @(bFuera ? "fuera" : "") @(dtDia == dtHoy ? "hoy" : "") @(lstVideos.Count == 0 ? "apagado" : "") @(lstVideos.Count > 1 ? "doble" : "")">
+            <span class="numero">@dtDia.Day<small>@dtDia.ToString("ddd", cultura)@(dtDia == dtHoy ? ", hoy" : "")</small></span>
             @foreach (DiaCanal dia in lstVideos)
             {
-                <div class="video @(lstVideos.Count > 1 ? "compacto" : "")" @onclick:stopPropagation="true"
-                     @onclick="@(() => { if (!bFuera) navegacion.NavigateTo($"dia/{dia.strId}"); })">
-                    <div class="d-flex align-center" style="gap:4px;flex-wrap:wrap">
-                        <MudChip T="string" Size="Size.Small" Color="@Inicio.ColorEstado(dia)" Style="height:18px;font-size:.65rem;margin:0">@dia.FuncionTextoEstado()</MudChip>
-                        @if (dia.FuncionHora().Length > 0) { <span class="dato">🕕 @dia.FuncionHora()</span> }
-                        @if (dia.DuracionS > 0) { <span class="dato" title="@(dia.bDuracionEstimada ? "Estimada por las palabras de la historia" : "Duración del vídeo montado")">⏱ @dia.FuncionTextoDuracion()</span> }
-                    </div>
-                    @if (dia.bTieneMiniatura) { <img src="@($"media/{dia.strId}/miniatura.jpg")" loading="lazy" /> }
-                    <div class="titulo">@dia.Titulo</div>
-                    @{ VisitasVideo? visitas = dia.Url.Length > 0 ? servicioVisitas.FuncionVisitas(dia.Url) : null; }
-                    @if (visitas != null) { <div class="titulo">👁 @visitas.lVisitas.ToString("N0", cultura)</div> }
-                </div>
+                VisitasVideo? visitas = dia.Url.Length > 0 ? servicioVisitas.FuncionVisitas(dia.Url) : null;
+                <a href="@($"dia/{dia.strId}")" title="@dia.Titulo">
+                    @if (dia.bTieneMiniatura) { <img src="@($"media/{dia.strId}/miniatura.jpg")" loading="lazy" alt="" /> }
+                    <span class="datos">
+                        <span class="titulo">@dia.Titulo</span>
+                        <EtiquetaEstado Dia="dia" />
+                        <span class="cifras">
+                            @if (visitas != null) { <span>@visitas.lVisitas.ToString("N0", cultura) visitas</span> }
+                            else
+                            {
+                                @if (dia.FuncionHora().Length > 0) { <span>@dia.FuncionHora()</span> }
+                                @if (dia.DuracionS > 0) { <span title="@(dia.bDuracionEstimada ? "Estimada por las palabras de la historia" : "Duración del vídeo montado")">@(dia.bDuracionEstimada ? dia.FuncionTextoDuracion() : $"{dia.DuracionS / 60:0} min")</span> }
+                            }
+                        </span>
+                    </span>
+                </a>
             }
         </div>
     }
@@ -62,6 +63,20 @@
     private void FuncionCambiarMes(int iMeses) => dtMes = dtMes.AddMonths(iMeses);
 
     private void FuncionIrAHoy() => dtMes = new DateOnly(dtHoy.Year, dtHoy.Month, 1);
+
+    /// <summary>«25 publicados, 7 programados y 1 con error»: solo lo que haya.</summary>
+    private static string FuncionResumen(List<DiaCanal> lstMes)
+    {
+        (string strEstado, string strUno, string strVarios)[] lstNombres =
+        {
+            ("Publicado", "publicado", "publicados"), ("Programado", "programado", "programados"), ("En proceso", "en proceso", "en proceso"),
+            ("Error", "con error", "con error"), ("Historia lista", "con la historia lista", "con la historia lista")
+        };
+        List<string> lstPartes = lstNombres.Select(n => (n, iCuantos: lstMes.Count(d => d.FuncionTextoEstado() == n.strEstado)))
+            .Where(p => p.iCuantos > 0).Select(p => $"{p.iCuantos} {(p.iCuantos == 1 ? p.n.strUno : p.n.strVarios)}").ToList();
+        if (lstPartes.Count == 0) return "";
+        return (lstPartes.Count == 1 ? lstPartes[0] : string.Join(", ", lstPartes.SkipLast(1)) + " y " + lstPartes[^1]) + ".";
+    }
 
     /// <summary>Semanas completas (de lunes a domingo) que cubren el mes.</summary>
     private IEnumerable<DateOnly> FuncionDiasCuadricula()

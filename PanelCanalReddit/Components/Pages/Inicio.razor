@@ -7,136 +7,146 @@
 @inject ISnackbar snackbar
 
 <PageTitle>En directo · Canal Reddit</PageTitle>
+<h1 class="solo-lector">En directo</h1>
 
 @foreach (AvisoPanel aviso in lstAvisos)
 {
-    <MudAlert Severity="@(aviso.strNivel == "error" ? Severity.Error : Severity.Warning)" Class="mb-2" Dense="true">@aviso.strTexto</MudAlert>
+    <p class="aviso @(aviso.strNivel == "error" ? "aviso-error" : "")" role="status">@aviso.strTexto</p>
 }
 
-<MudPaper Class="pa-3 mb-3 d-flex align-center flex-wrap" Elevation="2" Style="gap:12px">
-    <MudIcon Icon="@Icons.Material.Filled.PrecisionManufacturing" />
-    <MudText Typo="Typo.h6">Fábrica de vídeos</MudText>
-    @switch (estadoCola)
-    {
-        case EstadoCola.EnMarcha:
-            <MudChip T="string" Color="Color.Success" Icon="@Icons.Material.Filled.PlayArrow">En marcha</MudChip>
-            <MudButton Variant="Variant.Filled" Color="Color.Warning" StartIcon="@Icons.Material.Filled.Pause" OnClick="FuncionPausar">Pausar</MudButton>
-            <MudText Typo="Typo.body2" Color="Color.Secondary">Pausar congela todo al instante y libera el procesador; al reanudar sigue justo donde estaba.</MudText>
-            break;
-        case EstadoCola.Pausada:
-            <MudChip T="string" Color="Color.Warning" Icon="@Icons.Material.Filled.Pause">En pausa@(servicioCola.strMotivoPausa == "horario" ? " por horario" : "")@(servicioCola.dtPausadaDesde is DateTime dt ? $" desde las {dt:HH:mm}" : "")</MudChip>
-            <MudButton Variant="Variant.Filled" Color="Color.Success" StartIcon="@Icons.Material.Filled.PlayArrow" OnClick="FuncionReanudar">Reanudar</MudButton>
-            <MudText Typo="Typo.body2" Color="Color.Secondary">No usa procesador. Si estaba subiendo un vídeo, puede que la subida falle y se repita sola.</MudText>
-            break;
-        default:
-            <MudChip T="string" Color="Color.Default" Icon="@Icons.Material.Filled.Stop">Parada</MudChip>
-            <MudButton Variant="Variant.Filled" Color="Color.Success" StartIcon="@Icons.Material.Filled.PlayArrow" OnClick="FuncionIniciar">Iniciar</MudButton>
-            <MudText Typo="Typo.body2" Color="Color.Secondary">La tarea de historias también la arranca sola cada 2 horas.</MudText>
-            break;
-    }
-    <MudSpacer />
-    <MudTooltip Text="Hace 2 vídeos a la vez repartiendo los núcleos. Cada vídeo tarda más, pero salen más al día. Las subidas siguen yendo de una en una. Se aplica al lanzar el siguiente vídeo.">
-        <MudSwitch T="bool" Value="bDosALaVez" ValueChanged="FuncionCambiarDosALaVez" Color="Color.Primary"
-                   Label="@(bDosALaVez ? "2 vídeos a la vez" : "1 vídeo a la vez")" />
-    </MudTooltip>
-    <MudButton Variant="Variant.Text" StartIcon="@Icons.Material.Filled.Schedule" OnClick="() => bEditarHorario = !bEditarHorario">
-        @(horario.bActivo ? $"Pausa automática: {FuncionTextoDias()} de {horario.strDesde} a {horario.strHasta}" : "Pausa automática: desactivada")
-    </MudButton>
-    @if (bEditarHorario)
-    {
-        <div class="d-flex align-center flex-wrap" style="gap:10px;width:100%">
-            <MudSwitch T="bool" @bind-Value="horario.bActivo" Color="Color.Primary" Label="Activa" />
-            @for (int i = 0; i < 7; i++)
-            {
-                int iDia = i;
-                <MudChip T="string" Size="Size.Small" Color="@(horario.lstDias.Contains(iDia) ? Color.Primary : Color.Default)"
-                         OnClick="() => { if (!horario.lstDias.Remove(iDia)) horario.lstDias.Add(iDia); }">@DIAS[iDia]</MudChip>
-            }
-            <MudTextField T="string" @bind-Value="horario.strDesde" Label="Desde" Margin="Margin.Dense" Style="max-width:90px" />
-            <MudTextField T="string" @bind-Value="horario.strHasta" Label="Hasta" Margin="Margin.Dense" Style="max-width:90px" />
-            <MudButton Variant="Variant.Filled" Color="Color.Primary" OnClick="FuncionGuardarHorario">Guardar</MudButton>
-            <MudText Typo="Typo.caption" Color="Color.Secondary">En ese horario se pausa sola (se revisa cada 5 min) y al acabar se reanuda. Si la reanudas a mano dentro del horario, ese día ya no se vuelve a pausar.</MudText>
+@* ---------- Lo que se está haciendo ahora ---------- *@
+<section class="produccion" aria-label="Producción">
+    <div class="pantalla">
+        @if (diaActivo == null)
+        {
+            <h2 class="titular">Aún no hay ningún vídeo en marcha</h2>
+            <p class="nota">La tarea nocturna empieza a las 22:30.</p>
+        }
+        else
+        {
+            <div class="programa">
+                <a class="cuadro" href="@($"dia/{diaActivo.strId}")">
+                    @if (diaActivo.bTieneMiniatura) { <img src="@($"media/{diaActivo.strId}/miniatura.jpg?v={lVersion}")" alt="Miniatura del vídeo" /> }
+                    else { <span class="sin-senal">Sin miniatura todavía</span> }
+                </a>
+                <p class="nota">@(ServicioCanal.FuncionEstaEnMarcha(diaActivo.Estado) ? "Haciendo ahora" : "Lo último que se hizo"), para el @diaActivo.Fecha.ToString("dddd d 'de' MMMM", cultura)</p>
+                <h2 class="titular"><a href="@($"dia/{diaActivo.strId}")">@(string.IsNullOrEmpty(diaActivo.Titulo) ? "Sin título todavía" : diaActivo.Titulo)</a></h2>
+            </div>
+            <ProgresoDia Estado="diaActivo.Estado" />
+        }
+        @foreach (DiaCanal diaOtro in lstOtrosActivos)
+        {
+            <div class="a-la-vez">
+                @if (diaOtro.bTieneMiniatura) { <img src="@($"media/{diaOtro.strId}/miniatura.jpg?v={diaOtro.Estado?.Actualizado?.Ticks}")" alt="" /> }
+                <div>
+                    <p class="nota">A la vez, para el @diaOtro.Fecha.ToString("dddd d 'de' MMMM", cultura)</p>
+                    <a href="@($"dia/{diaOtro.strId}")">@(string.IsNullOrEmpty(diaOtro.Titulo) ? "Sin título todavía" : diaOtro.Titulo)</a>
+                </div>
+                <ProgresoDia Estado="diaOtro.Estado" />
+            </div>
+        }
+    </div>
+
+    @* La mesa: parar, seguir y horario de la fábrica. *@
+    <div class="mesa">
+        @switch (estadoCola)
+        {
+            case EstadoCola.EnMarcha:
+                <button class="boton" title="Congela todo al instante y libera el procesador; al reanudar sigue justo donde estaba" @onclick="FuncionPausar"><MudIcon Icon="@Icons.Material.Filled.Pause" />Pausar la fábrica</button>
+                <p><strong>En marcha.</strong> Pausar libera el procesador y no pierde nada.</p>
+                break;
+            case EstadoCola.Pausada:
+                <button class="boton" @onclick="FuncionReanudar"><MudIcon Icon="@Icons.Material.Filled.PlayArrow" />Reanudar la fábrica</button>
+                <p><strong>En pausa@(servicioCola.strMotivoPausa == "horario" ? " por horario" : "")@(servicioCola.dtPausadaDesde is DateTime dt ? $" desde las {dt:HH:mm}" : "").</strong> Si estaba subiendo un vídeo, puede que la subida falle y se repita sola.</p>
+                break;
+            default:
+                <button class="boton" @onclick="FuncionIniciar"><MudIcon Icon="@Icons.Material.Filled.PlayArrow" />Iniciar la fábrica</button>
+                <p><strong>Parada.</strong> La tarea de historias también la arranca sola cada 2 horas.</p>
+                break;
+        }
+        <div class="mesa-derecha">
+            <MudTooltip Text="Reparte los núcleos entre 2 vídeos: cada uno tarda más, pero salen más al día. Las subidas van de una en una. Se aplica al lanzar el siguiente.">
+                <MudSwitch T="bool" Value="bDosALaVez" ValueChanged="FuncionCambiarDosALaVez" Color="Color.Primary" Label="Hacer 2 a la vez" />
+            </MudTooltip>
+            <button class="boton boton-suave" aria-expanded="@(bEditarHorario ? "true" : "false")" @onclick="() => bEditarHorario = !bEditarHorario">
+                <MudIcon Icon="@Icons.Material.Filled.Schedule" />@(horario.bActivo ? $"Pausa sola {FuncionTextoDias()} de {horario.strDesde} a {horario.strHasta}" : "Programar pausa")
+            </button>
         </div>
+        @if (bEditarHorario)
+        {
+            <div class="horario">
+                <MudSwitch T="bool" @bind-Value="horario.bActivo" Color="Color.Primary" Label="Pausar sola en este horario" />
+                <div class="dias" role="group" aria-label="Días de la semana">
+                    @for (int i = 0; i < 7; i++)
+                    {
+                        int iDia = i;
+                        <button type="button" aria-pressed="@(horario.lstDias.Contains(iDia) ? "true" : "false")" aria-label="@NOMBRES_DIAS[iDia]"
+                                @onclick="() => { if (!horario.lstDias.Remove(iDia)) horario.lstDias.Add(iDia); }">@DIAS[iDia]</button>
+                    }
+                </div>
+                <MudTextField T="string" @bind-Value="horario.strDesde" Label="Desde" Margin="Margin.Dense" Variant="Variant.Outlined" Class="campo-hora" />
+                <MudTextField T="string" @bind-Value="horario.strHasta" Label="Hasta" Margin="Margin.Dense" Variant="Variant.Outlined" Class="campo-hora" />
+                <button class="boton" @onclick="FuncionGuardarHorario">Guardar horario</button>
+                <p>Se revisa cada 5 minutos y al acabar se reanuda. Si la reanudas a mano dentro del horario, ese día ya no se vuelve a pausar.</p>
+            </div>
+        }
+    </div>
+</section>
+
+@* ---------- Lo que sale y a qué hora ---------- *@
+<section class="antena" aria-label="Próximas publicaciones">
+    @if (diaSiguiente == null)
+    {
+        <div class="cuenta"><h2>No hay nada programado</h2></div>
     }
-</MudPaper>
-
-<MudGrid>
-    <MudItem xs="12" md="8">
-        <MudPaper Class="pa-4" Elevation="2">
-            @foreach (DiaCanal diaOtro in lstOtrosActivos)
+    else
+    {
+        <div class="cuenta">
+            <h2>El próximo sale en</h2>
+            <p class="tiempo">@FuncionCuentaAtras(dtSiguiente - DateTime.Now)</p>
+            <a class="siguiente" href="@($"dia/{diaSiguiente.strId}")">
+                @if (diaSiguiente.bTieneMiniatura) { <img src="@($"media/{diaSiguiente.strId}/miniatura.jpg")" alt="" /> }
+                <span>
+                    <strong>@FuncionTextoDia(diaSiguiente.Fecha) a las @dtSiguiente.ToString("HH:mm")</strong>
+                    <span>@diaSiguiente.Titulo</span>
+                    <EtiquetaEstado Dia="diaSiguiente" />
+                </span>
+            </a>
+        </div>
+        <ol class="escaleta escaleta-corta">
+            @foreach ((DiaCanal dia, DateTime dtSale) in lstDespues)
             {
-                <div class="d-flex align-center mb-3 pb-3" style="gap:12px;border-bottom:1px solid var(--mud-palette-lines-default)">
-                    @if (diaOtro.bTieneMiniatura)
-                    {
-                        <img src="@($"media/{diaOtro.strId}/miniatura.jpg?v={diaOtro.Estado?.Actualizado?.Ticks}")" style="width:120px;border-radius:6px;cursor:pointer"
-                             @onclick="@(() => navegacion.NavigateTo($"dia/{diaOtro.strId}"))" />
-                    }
-                    <div style="flex:1">
-                        <MudText Typo="Typo.overline">También en marcha · vídeo del @diaOtro.Fecha.ToString("dddd d 'de' MMMM", cultura)</MudText>
-                        <MudText Typo="Typo.subtitle1"><MudLink Href="@($"dia/{diaOtro.strId}")">@(string.IsNullOrEmpty(diaOtro.Titulo) ? "(sin título todavía)" : diaOtro.Titulo)</MudLink></MudText>
-                        <ProgresoDia Estado="diaOtro.Estado" />
-                    </div>
-                </div>
+                <li>
+                    <a href="@($"dia/{dia.strId}")">
+                        <span class="hora">@dtSale.ToString("HH:mm")<small>@dtSale.ToString("ddd d", cultura)</small></span>
+                        <span class="titulo">@dia.Titulo</span>
+                        <EtiquetaEstado Dia="dia" />
+                    </a>
+                </li>
             }
-            @if (diaActivo == null)
-            {
-                <MudText Typo="Typo.h6">Aún no hay ningún vídeo en marcha.</MudText>
-                <MudText Color="Color.Secondary">La tarea nocturna empieza a las 22:30.</MudText>
-            }
-            else
-            {
-                <div class="d-flex align-center mb-3" style="gap:12px">
-                    @if (diaActivo.bTieneMiniatura)
-                    {
-                        <img src="@($"media/{diaActivo.strId}/miniatura.jpg?v={lVersion}")" style="width:180px;border-radius:6px;cursor:pointer"
-                             @onclick="@(() => navegacion.NavigateTo($"dia/{diaActivo.strId}"))" />
-                    }
-                    <div>
-                        <MudText Typo="Typo.overline">Vídeo del @diaActivo.Fecha.ToString("dddd d 'de' MMMM", cultura)</MudText>
-                        <MudText Typo="Typo.h6">@(string.IsNullOrEmpty(diaActivo.Titulo) ? "(sin título todavía)" : diaActivo.Titulo)</MudText>
-                        <MudLink Href="@($"dia/{diaActivo.strId}")">Ver detalle</MudLink>
-                    </div>
-                </div>
-                <ProgresoDia Estado="diaActivo.Estado" />
-            }
-        </MudPaper>
+        </ol>
+    }
+</section>
 
-        <MudPaper Class="pa-4 mt-4" Elevation="2">
-            <MudText Typo="Typo.h6" Class="mb-2">Registro</MudText>
-            <div class="registro">@string.Join("\n", lstRegistro)</div>
-        </MudPaper>
-    </MudItem>
-
-    <MudItem xs="12" md="4">
-        <MudPaper Class="pa-4" Elevation="2">
-            <MudText Typo="Typo.h6" Class="mb-3">Este mes</MudText>
-            <MudSimpleTable Dense="true" Elevation="0">
-                <tbody>
-                    <tr><td>Publicados</td><td class="text-right"><b>@iPublicados</b></td></tr>
-                    <tr><td>Programados</td><td class="text-right"><b>@iProgramados</b></td></tr>
-                    <tr><td>Con error</td><td class="text-right"><b>@iErrores</b></td></tr>
-                    <tr><td>Visitas (vídeos nuevos)</td><td class="text-right"><b>@servicioVisitas.FuncionTotalVisitas().ToString("N0", cultura)</b></td></tr>
-                    <tr><td>Clips de gameplay</td><td class="text-right"><b>@iClips</b></td></tr>
-                    <tr><td>Espacio libre en D:</td><td class="text-right"><b>@dEspacio.ToString("0") GB</b></td></tr>
-                </tbody>
-            </MudSimpleTable>
-            <MudButton Href="http://localhost:5090" Target="_blank" Variant="Variant.Outlined" FullWidth="true" Class="mt-3"
-                       StartIcon="@Icons.Material.Filled.Euro">Ingresos en Sainziviwer</MudButton>
-        </MudPaper>
-
-        <MudPaper Class="pa-4 mt-4" Elevation="2">
-            <MudText Typo="Typo.h6" Class="mb-2">Próximos días</MudText>
-            @foreach (DiaCanal dia in lstProximos)
-            {
-                <div class="d-flex align-center my-1" style="gap:8px;cursor:pointer" @onclick="@(() => navegacion.NavigateTo($"dia/{dia.strId}"))">
-                    <MudChip T="string" Size="Size.Small" Color="@ColorEstado(dia)">@dia.FuncionTextoEstado()</MudChip>
-                    <MudText Typo="Typo.body2"><b>@dia.Fecha.ToString("ddd d", cultura)</b> · @Recortar(dia.Titulo, 55)</MudText>
-                </div>
-            }
-            @if (lstProximos.Count == 0) { <MudText Color="Color.Secondary">Nada programado todavía.</MudText> }
-        </MudPaper>
-    </MudItem>
-</MudGrid>
+@* ---------- El mes y el registro ---------- *@
+<section class="pie-directo">
+    <div class="mes">
+        <h2>@cultura.TextInfo.ToTitleCase(DateTime.Today.ToString("MMMM", cultura))</h2>
+        <p class="grande">@servicioVisitas.FuncionTotalVisitas().ToString("N0", cultura)<small>visitas en los vídeos nuevos</small></p>
+        <dl>
+            <div><dt>Publicados</dt><dd>@iPublicados</dd></div>
+            <div><dt>Programados</dt><dd>@iProgramados</dd></div>
+            <div><dt>Con error</dt><dd>@iErrores</dd></div>
+            <div><dt>Clips de gameplay</dt><dd>@iClips</dd></div>
+            <div><dt>Espacio libre</dt><dd>@dEspacio.ToString("0") GB</dd></div>
+        </dl>
+        <a class="enlace" href="http://localhost:5090" target="_blank" rel="noopener">Ver los ingresos del canal</a>
+    </div>
+    <div class="consola">
+        <h2>Registro</h2>
+        <pre tabindex="0">@string.Join("\n", lstRegistro)</pre>
+    </div>
+</section>
 
 @code {
     private readonly CultureInfo cultura = new("es-ES");
@@ -153,6 +163,11 @@
     private EstadoCola estadoCola;
     private HorarioPausa horario = new();
     private bool bEditarHorario;
+    private static readonly string[] NOMBRES_DIAS = { "Lunes", "Martes", "Miércoles", "Jueves", "Viernes", "Sábado", "Domingo" };
+    // Lo siguiente que sale en antena y lo que viene detrás.
+    private DiaCanal? diaSiguiente;
+    private DateTime dtSiguiente;
+    private List<(DiaCanal, DateTime)> lstDespues = new();
     private static readonly string[] DIAS = { "L", "M", "X", "J", "V", "S", "D" };
 
     private string FuncionTextoDias()
@@ -212,6 +227,7 @@
         iProgramados = lstMes.Count(d => d.Estado?.Fase == "programado" && !d.FuncionYaPublicado());
         iErrores = lstMes.Count(d => d.Estado?.Fase == "error");
         lstProximos = lstDias.Where(d => d.Fecha >= dtHoy).Take(7).ToList();
+        FuncionCalcularAntena();
         // Avisos, clips y espacio cambian poco: cada ~30 s.
         if (DateTime.Now.Second % 30 < 3 || lstAvisos.Count == 0 && iClips == 0)
         {
@@ -221,16 +237,26 @@
         }
     }
 
-    public static Color ColorEstado(DiaCanal dia) => dia.FuncionTextoEstado() switch
+    /// <summary>De los próximos días, el primero que aún no ha salido y los que van detrás.</summary>
+    private void FuncionCalcularAntena()
     {
-        "Publicado" => Color.Success,
-        "Programado" => Color.Info,
-        "Error" => Color.Error,
-        "En proceso" => Color.Warning,
-        _ => Color.Default
-    };
+        System.Text.Json.Nodes.JsonNode config = servicioCanal.FuncionLeerConfig();
+        List<(DiaCanal, DateTime)> lstPorSalir = lstProximos
+            .Select(d => (d, ServicioColaVideos.FuncionMomentoPublicacion(d.Fecha, d.iOrden, config)))
+            .Where(p => p.Item2 > DateTime.Now).OrderBy(p => p.Item2).ToList();
+        (diaSiguiente, dtSiguiente) = lstPorSalir.FirstOrDefault();
+        lstDespues = lstPorSalir.Skip(1).ToList();
+    }
 
-    private static string Recortar(string strTexto, int iMax) => strTexto.Length <= iMax ? strTexto : strTexto[..iMax] + "…";
+    private static string FuncionCuentaAtras(TimeSpan ts) =>
+        ts.TotalDays >= 2 ? $"{(int)ts.TotalDays} días" : ts.TotalHours >= 1 ? $"{(int)ts.TotalHours} h {ts.Minutes:00} min" : $"{Math.Max(1, (int)ts.TotalMinutes)} min";
+
+    private string FuncionTextoDia(DateOnly dtDia) => (dtDia.DayNumber - DateOnly.FromDateTime(DateTime.Today).DayNumber) switch
+    {
+        0 => "Hoy",
+        1 => "Mañana",
+        _ => $"El {dtDia.ToString("dddd d", cultura)}"
+    };
 
     public void Dispose() => temporizador?.Dispose();
 }

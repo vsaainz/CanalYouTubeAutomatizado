@@ -8,64 +8,59 @@
 
 <PageTitle>Ajustes · Canal Reddit</PageTitle>
 
-<MudGrid>
-    <MudItem xs="12" md="6">
-        <MudPaper Class="pa-4" Elevation="2">
-            <MudText Typo="Typo.h6" Class="mb-3">Voz y publicación</MudText>
-            <MudSelect T="string" @bind-Value="strMotor" Label="Motor de voz" Variant="Variant.Outlined" Class="mb-3">
-                <MudSelectItem Value="@("chatterbox")">Chatterbox (natural, ~2 h por vídeo)</MudSelectItem>
+<header class="cabecera">
+    <h1>Ajustes</h1>
+    <p class="resumen">Los cambios se usan a partir del siguiente vídeo.</p>
+</header>
+
+<div class="dos-columnas ajustes">
+    <section class="hoja">
+        <h2>Voz</h2>
+        <div class="campos">
+            <MudSelect T="string" @bind-Value="strMotor" Label="Motor de voz" Variant="Variant.Outlined">
+                <MudSelectItem Value="@("chatterbox")">Chatterbox (natural, unas 2 h por vídeo)</MudSelectItem>
                 <MudSelectItem Value="@("kokoro")">Kokoro (rápido, más robótico)</MudSelectItem>
             </MudSelect>
-            <MudSelect T="string" @bind-Value="strReferencia" Label="Voz de Chatterbox" Variant="Variant.Outlined" Class="mb-3" Disabled="@(strMotor != "chatterbox")">
+            <MudSelect T="string" @bind-Value="strReferencia" Label="Voz de Chatterbox" Variant="Variant.Outlined" Disabled="@(strMotor != "chatterbox")">
                 @foreach (string strVoz in lstVoces) { <MudSelectItem Value="@strVoz">@strVoz</MudSelectItem> }
             </MudSelect>
-            <MudSelect T="string" @bind-Value="strVozKokoro" Label="Voz de Kokoro (y reserva)" Variant="Variant.Outlined" Class="mb-3">
+            <MudSelect T="string" @bind-Value="strVozKokoro" Label="Voz de Kokoro (y reserva)" Variant="Variant.Outlined">
                 <MudSelectItem Value="@("ef_dora")">ef_dora (mujer)</MudSelectItem>
                 <MudSelectItem Value="@("em_alex")">em_alex (hombre)</MudSelectItem>
                 <MudSelectItem Value="@("em_santa")">em_santa (hombre)</MudSelectItem>
             </MudSelect>
-            <MudTextField T="string" @bind-Value="strHora" Label="Hora de publicación (HH:MM)" Variant="Variant.Outlined" Class="mb-3" />
-            <div class="d-flex" style="gap:8px">
-                <MudNumericField T="int" @bind-Value="iMin" Label="Duración mínima (min)" Variant="Variant.Outlined" Min="8" Max="60" />
-                <MudNumericField T="int" @bind-Value="iMax" Label="Duración máxima (min)" Variant="Variant.Outlined" Min="8" Max="90" />
-            </div>
-            <MudButton Variant="Variant.Filled" Color="Color.Primary" Class="mt-3" OnClick="FuncionGuardar" StartIcon="@Icons.Material.Filled.Save">Guardar</MudButton>
-            <MudText Typo="Typo.caption" Color="Color.Secondary" Class="d-block mt-2">Los cambios se usan a partir del siguiente vídeo.</MudText>
-        </MudPaper>
+        </div>
+        <h2>Publicación</h2>
+        <div class="campos campos-cortos">
+            <MudTextField T="string" @bind-Value="strHora" Label="Hora (HH:MM)" Variant="Variant.Outlined" />
+            <MudNumericField T="int" @bind-Value="iMin" Label="Mínimo (min)" Variant="Variant.Outlined" Min="8" Max="60" />
+            <MudNumericField T="int" @bind-Value="iMax" Label="Máximo (min)" Variant="Variant.Outlined" Min="8" Max="90" />
+        </div>
+        <button class="boton" @onclick="FuncionGuardar">Guardar ajustes</button>
+    </section>
 
-        <MudPaper Class="pa-4 mt-4" Elevation="2">
-            <MudText Typo="Typo.h6" Class="mb-2">Muestras de voz</MudText>
+    <aside>
+        <h2>Escuchar las voces</h2>
+        <ul class="voces">
             @foreach (string strMuestra in lstMuestras)
             {
-                <MudText Typo="Typo.caption">@strMuestra</MudText>
-                <audio controls preload="none" style="width:100%" src="@($"muestras/{strMuestra}")"></audio>
+                <li><span>@strMuestra.Replace("muestra_", "").Replace(".wav", "").Replace("_", " ")</span><audio controls preload="none" src="@($"muestras/{strMuestra}")" aria-label="@strMuestra"></audio></li>
             }
-        </MudPaper>
-    </MudItem>
+        </ul>
+        <h2>Mantenimiento</h2>
+        <ul class="tareas">
+            <li><button class="boton @(servicioCanal.FuncionHaySesionGoogle() ? "boton-suave" : "")" @onclick="FuncionIniciarSesion">Iniciar sesión en Google</button>
+                <small>@(servicioCanal.FuncionHaySesionGoogle() ? "Ya hay un perfil guardado." : "Todavía no hay sesión guardada.") Se abre Brave: entra con la cuenta del canal y cierra la ventana.</small></li>
+            <li><button class="boton boton-suave" @onclick="FuncionVisitas">Actualizar visitas</button><small>Se leen solas cada 3 horas.</small></li>
+            <li><button class="boton boton-suave" @onclick="FuncionAbrirCarpeta">Abrir la carpeta</button><small>Los archivos del proyecto, en este ordenador.</small></li>
+        </ul>
+    </aside>
+</div>
 
-    <MudItem xs="12" md="6">
-        <MudPaper Class="pa-4" Elevation="2">
-            <MudText Typo="Typo.h6" Class="mb-2">Acciones</MudText>
-            <div class="d-flex flex-column" style="gap:10px">
-                <div>
-                    <MudButton Variant="Variant.Filled" Color="@(servicioCanal.FuncionHaySesionGoogle() ? Color.Default : Color.Primary)"
-                               StartIcon="@Icons.Material.Filled.Login" OnClick="FuncionIniciarSesion">Iniciar sesión en Google</MudButton>
-                    <MudText Typo="Typo.caption" Color="Color.Secondary" Class="d-block">
-                        Abre Brave con el perfil del canal. Entra con la cuenta de LoMejorDeReddit y cierra la ventana al terminar.
-                        @(servicioCanal.FuncionHaySesionGoogle() ? "Ya hay un perfil guardado." : "Todavía no hay sesión guardada.")
-                    </MudText>
-                </div>
-                <MudButton Variant="Variant.Outlined" StartIcon="@Icons.Material.Filled.Visibility" OnClick="FuncionVisitas">Actualizar visitas ahora</MudButton>
-                <MudButton Variant="Variant.Outlined" StartIcon="@Icons.Material.Filled.FolderOpen" OnClick="FuncionAbrirCarpeta">Abrir la carpeta del proyecto</MudButton>
-            </div>
-        </MudPaper>
-
-        <MudPaper Class="pa-4 mt-4" Elevation="2">
-            <MudText Typo="Typo.h6" Class="mb-2">Procesos lanzados desde el panel</MudText>
-            <div class="registro">@string.Join("\n", lstProcesos)</div>
-        </MudPaper>
-    </MudItem>
-</MudGrid>
+<section class="consola">
+    <h2>Procesos lanzados desde el panel</h2>
+    <pre tabindex="0">@string.Join("\n", lstProcesos)</pre>
+</section>
 
 @code {
     private JsonNode config = new JsonObject();

@@ -1,5 +1,23 @@
 # CanalReddit: vídeo diario para LoMejorDeReddit
 
+![Portada del panel: el vídeo que se está haciendo, con una barra de color por fase, y la cuenta atrás hasta el siguiente](docs/img/inicio.png)
+
+| Calendario | Cola |
+|---|---|
+| ![Calendario del mes con las miniaturas](docs/img/calendario.png) | ![Vídeos en cola y huecos sin historia](docs/img/cola.png) |
+
+| Un vídeo por dentro | Estadísticas |
+|---|---|
+| ![Ficha de un vídeo publicado](docs/img/dia.png) | ![Horas de ordenador de cada vídeo](docs/img/estadisticas.png) |
+
+<p>
+  <img src="docs/img/movil.png" width="260" alt="Portada en el móvil">
+  <img src="docs/img/movil_calendario.png" width="260" alt="Calendario en el móvil">
+</p>
+
+*Las historias, miniaturas y cifras de las capturas son inventadas. Para ver el panel así, ejecuta `python crear_demo.py` y pon la carpeta `demo` en `CarpetaCanal` (`PanelCanalReddit\appsettings.json`).*
+
+
 Genera y publica cada día un vídeo de unos 20 minutos para el canal
 [LoMejorDeReddit](https://www.youtube.com/@LoMejorDeRedditES) (cuenta de marca de promo4yt). Cada vídeo es una
 historia original con formato Reddit, narrada con voz sintética sobre un gameplay de Minecraft.

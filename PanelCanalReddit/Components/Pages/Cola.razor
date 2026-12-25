@@ -7,111 +7,70 @@
 
 <PageTitle>Cola · Canal Reddit</PageTitle>
 
-<MudPaper Class="pa-3 mb-3 d-flex align-center flex-wrap" Elevation="2" Style="gap:12px">
-    <MudIcon Icon="@Icons.Material.Filled.QueuePlayNext" />
-    <MudText Typo="Typo.h6">Cola de vídeos</MudText>
-    @switch (estadoCola)
-    {
-        case EstadoCola.EnMarcha:
-            <MudChip T="string" Color="Color.Success" Icon="@Icons.Material.Filled.PlayArrow">Fábrica en marcha</MudChip>
-            break;
-        case EstadoCola.Pausada:
-            <MudChip T="string" Color="Color.Warning" Icon="@Icons.Material.Filled.Pause">Fábrica en pausa</MudChip>
-            break;
-        default:
-            <MudChip T="string" Color="Color.Default" Icon="@Icons.Material.Filled.Stop">Fábrica parada</MudChip>
-            break;
-    }
-    <MudSpacer />
-    <MudChip T="string" Variant="Variant.Outlined">@lstCola.Count en cola · ~@FuncionHorasCola() h de vídeo</MudChip>
-    <MudChip T="string" Variant="Variant.Outlined" Color="@(lstHuecos.Count > 0 ? Color.Warning : Color.Success)">@lstHuecos.Count huecos sin historia</MudChip>
-    <MudChip T="string" Variant="Variant.Outlined" Color="@(iEncargos > 0 ? Color.Warning : Color.Default)">@iEncargos encargos por escribir</MudChip>
-</MudPaper>
+<header class="cabecera">
+    <h1>@lstCola.Count <span>@(lstCola.Count == 1 ? "vídeo en cola" : "vídeos en cola")</span></h1>
+    <p class="resumen">
+        Unas @FuncionHorasCola() horas de vídeo por salir. La fábrica está
+        <strong>@(estadoCola switch { EstadoCola.EnMarcha => "en marcha", EstadoCola.Pausada => "en pausa", _ => "parada" })</strong>.
+        @if (iEncargos > 0) { <span>Quedan <a href="competidores">@iEncargos @(iEncargos == 1 ? "encargo" : "encargos") por escribir</a>.</span> }
+    </p>
+</header>
 
-<MudPaper Class="pa-4 mb-3" Elevation="2">
-    <MudText Typo="Typo.h6">Por producir y subir</MudText>
-    <MudText Typo="Typo.body2" Color="Color.Secondary" Class="mb-3">
-        Historias escritas que aún no están subidas, en el orden en que las hace la fábrica: primero la que se publica antes.
-        Cada una pasa por voz, gameplay, miniatura, montaje, comprobaciones y subida programada en Studio.
-    </MudText>
-    @if (lstCola.Count == 0)
-    {
-        <MudText Color="Color.Secondary">No hay nada en cola. La tarea de historias escribe más cada noche.</MudText>
-    }
-    else
-    {
-        <MudTable Items="lstCola" Dense="true" Hover="true" Elevation="0"
-                  OnRowClick="@((TableRowClickEventArgs<VideoEnCola> e) => navegacion.NavigateTo($"dia/{e.Item!.Dia.strId}"))">
-            <HeaderContent>
-                <MudTh>#</MudTh>
-                <MudTh>Se publica</MudTh>
-                <MudTh>Título</MudTh>
-                <MudTh>Narra</MudTh>
-                <MudTh>Duración</MudTh>
-                <MudTh>Estado</MudTh>
-            </HeaderContent>
-            <RowTemplate>
-                <MudTd>@(lstCola.IndexOf(context) + 1)</MudTd>
-                <MudTd Style="white-space:nowrap">@context.dtPublicacion.ToString("ddd dd/MM HH:mm", cultura)</MudTd>
-                <MudTd>
-                    @context.Dia.Titulo
-                    @if (context.strInspiradoEn.Length > 0)
-                    {
-                        <MudChip T="string" Size="Size.Small" Color="Color.Success" Icon="@Icons.Material.Filled.Check">Encargo</MudChip>
-                    }
-                </MudTd>
-                <MudTd>@(context.strNarrador == "mujer" ? "Mujer" : context.strNarrador == "hombre" ? "Hombre" : "—")</MudTd>
-                <MudTd Style="white-space:nowrap">@context.Dia.FuncionTextoDuracion()@(context.iPalabras > 0 ? $" · {context.iPalabras:N0} pal." : "")</MudTd>
-                <MudTd>
-                    @if (context.Dia.Estado == null)
-                    {
-                        <MudChip T="string" Size="Size.Small" Color="Color.Default">Esperando</MudChip>
-                    }
-                    else if (context.Dia.Estado.Fase == "error")
-                    {
-                        <MudChip T="string" Size="Size.Small" Color="Color.Error">Error en @(ServicioCanal.NOMBRES_FASES.GetValueOrDefault(context.Dia.Estado.FaseFallida ?? "", "?"))</MudChip>
-                    }
-                    else
-                    {
-                        <MudChip T="string" Size="Size.Small" Color="@(ServicioCanal.FuncionEstaEnMarcha(context.Dia.Estado) ? Color.Warning : Color.Default)">
-                            @(ServicioCanal.NOMBRES_FASES.GetValueOrDefault(context.Dia.Estado.Fase, context.Dia.Estado.Fase)) @(context.Dia.Estado.Porcentaje > 0 ? $"{context.Dia.Estado.Porcentaje:0}%" : "")
-                        </MudChip>
-                    }
-                </MudTd>
-            </RowTemplate>
-        </MudTable>
-    }
-</MudPaper>
-
-<MudPaper Class="pa-4" Elevation="2">
-    <MudText Typo="Typo.h6">Huecos sin historia</MudText>
-    <MudText Typo="Typo.body2" Color="Color.Secondary" Class="mb-3">
-        Publicaciones previstas hasta @strProducirHasta que todavía no tienen historia. Las rellena la tarea nocturna, empezando por los encargos.
-    </MudText>
-    @if (lstHuecos.Count == 0)
-    {
-        <MudText Color="Color.Secondary">Todos los huecos tienen historia.</MudText>
-    }
-    else
-    {
-        <MudTable Items="lstHuecos.Take(iHuecosVisibles)" Dense="true" Elevation="0">
-            <HeaderContent>
-                <MudTh>Se publica</MudTh>
-                <MudTh>Voz</MudTh>
-                <MudTh>Narra</MudTh>
-            </HeaderContent>
-            <RowTemplate>
-                <MudTd Style="white-space:nowrap">@context.dtPublicacion.ToString("ddd dd/MM HH:mm", cultura)</MudTd>
-                <MudTd>@context.strVoz</MudTd>
-                <MudTd>@(context.strNarrador == "mujer" ? "Mujer" : "Hombre")</MudTd>
-            </RowTemplate>
-        </MudTable>
-        @if (lstHuecos.Count > iHuecosVisibles)
+<div class="dos-columnas">
+    <section>
+        @if (lstCola.Count == 0)
         {
-            <MudButton Variant="Variant.Text" OnClick="() => iHuecosVisibles = lstHuecos.Count">Ver los @lstHuecos.Count</MudButton>
+            <p class="vacio">No hay nada en cola. La tarea de historias escribe más cada noche.</p>
         }
-    }
-</MudPaper>
+        else
+        {
+            <ol class="escaleta">
+                @foreach (VideoEnCola video in lstCola)
+                {
+                    <li class="@(ServicioCanal.FuncionEstaEnMarcha(video.Dia.Estado) ? "en-marcha" : "")" @key="video.Dia.strId">
+                        <a href="@($"dia/{video.Dia.strId}")">
+                            <span class="hora">@video.dtPublicacion.ToString("HH:mm")<small>@video.dtPublicacion.ToString("ddd d MMM", cultura)</small></span>
+                            <span class="cuadro-mini">@if (video.Dia.bTieneMiniatura) { <img src="@($"media/{video.Dia.strId}/miniatura.jpg")" alt="" loading="lazy" /> } else { <em>Sin miniatura</em> }</span>
+                            <span class="titulo">
+                                @video.Dia.Titulo
+                                <small>
+                                    @(video.strNarrador == "mujer" ? "Narra una mujer" : video.strNarrador == "hombre" ? "Narra un hombre" : "Sin narrador"),
+                                    @video.Dia.FuncionTextoDuracion()@(video.iPalabras > 0 ? $", {video.iPalabras.ToString("N0", cultura)} palabras" : "")@(video.strInspiradoEn.Length > 0 ? ", viene de un encargo" : "")
+                                </small>
+                            </span>
+                            @if (video.Dia.Estado == null) { <span class="estado estado-historia"><i aria-hidden="true"></i>Esperando</span> }
+                            else if (video.Dia.Estado.Fase == "error") { <span class="estado estado-error"><i aria-hidden="true"></i>Error en @(ServicioCanal.NOMBRES_FASES.GetValueOrDefault(video.Dia.Estado.FaseFallida ?? "", "?"))</span> }
+                            else { <EtiquetaEstado Dia="video.Dia" /> }
+                        </a>
+                    </li>
+                }
+            </ol>
+            <p class="nota">Van en el orden en que las hace la fábrica: primero la que se publica antes.</p>
+        }
+    </section>
+
+    <aside class="hoja">
+        <h2>@(lstHuecos.Count == 0 ? "Sin huecos" : $"{lstHuecos.Count} huecos sin historia")</h2>
+        @if (lstHuecos.Count == 0)
+        {
+            <p>Todas las publicaciones hasta el @strProducirHasta tienen historia.</p>
+        }
+        else
+        {
+            <p>Publicaciones previstas hasta el @strProducirHasta. Las rellena la tarea nocturna, empezando por los encargos.</p>
+            <ul class="huecos">
+                @foreach (HuecoSinHistoria hueco in lstHuecos.Take(iHuecosVisibles))
+                {
+                    <li><strong>@hueco.dtPublicacion.ToString("ddd d MMM", cultura)</strong><span>@hueco.dtPublicacion.ToString("HH:mm")</span><span>voz de @hueco.strVoz (@(hueco.strNarrador == "mujer" ? "mujer" : "hombre"))</span></li>
+                }
+            </ul>
+            @if (lstHuecos.Count > iHuecosVisibles)
+            {
+                <button class="boton boton-suave" @onclick="() => iHuecosVisibles = lstHuecos.Count">Ver los @lstHuecos.Count huecos</button>
+            }
+        }
+    </aside>
+</div>
 
 @code {
     private readonly CultureInfo cultura = new("es-ES");

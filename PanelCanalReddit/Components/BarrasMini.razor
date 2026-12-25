@@ -1,0 +1,27 @@
+@* La carta de ajuste en pequeño: 8 barras, encendidas las fases ya hechas. Para listas y calendario. *@
+<span class="barras-mini @(Estado?.Fase == "error" ? "con-error" : "")" role="img" aria-label="@FuncionTexto()" title="@FuncionTexto()">
+    @foreach (string strFase in ServicioCanal.FASES)
+    {
+        <i class="@FuncionClase(strFase)" style="--c:var(--fase-@strFase)"></i>
+    }
+</span>
+
+@code {
+    [Parameter] public EstadoDia? Estado { get; set; }
+
+    private string FuncionClase(string strFase)
+    {
+        if (Estado == null) return "";
+        if (Estado.Fase == "programado" || Estado.FasesHechas.Contains(strFase)) return "hecho";
+        if (Estado.Fase == "error") return strFase == Estado.FaseFallida ? "fallo" : "";
+        return strFase == Estado.Fase ? "actual" : "";
+    }
+
+    private string FuncionTexto()
+    {
+        if (Estado == null) return "Sin empezar";
+        string strFase = Estado.Fase == "error" ? Estado.FaseFallida ?? "" : Estado.Fase;
+        string strNombre = ServicioCanal.NOMBRES_FASES.GetValueOrDefault(strFase, strFase);
+        return Estado.Fase == "error" ? $"Falló en {strNombre}" : $"{strNombre}, fase {Array.IndexOf(ServicioCanal.FASES, strFase) + 1} de {ServicioCanal.FASES.Length}";
+    }
+}

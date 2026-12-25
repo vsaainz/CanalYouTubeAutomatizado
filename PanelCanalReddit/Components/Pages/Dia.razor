@@ -7,124 +7,114 @@
 
 <PageTitle>@strFecha · Canal Reddit</PageTitle>
 
-<div class="d-flex align-center mb-3" style="gap:8px">
-    <MudIconButton Icon="@Icons.Material.Filled.ChevronLeft" Href="@($"dia/{dtFecha.AddDays(-1):yyyy-MM-dd}")" />
-    <MudText Typo="Typo.h5">@cultura.TextInfo.ToTitleCase(dtFecha.ToString("dddd d 'de' MMMM 'de' yyyy", cultura))</MudText>
-    @if (lstDelDia.Count > 1)
-    {
-        @foreach (DiaCanal otro in lstDelDia)
+<header class="cabecera">
+    <h1>@cultura.TextInfo.ToTitleCase(dtFecha.ToString("dddd d", cultura)) <span>@dtFecha.ToString("'de' MMMM", cultura)</span></h1>
+    <div class="mandos">
+        @if (lstDelDia.Count > 1)
         {
-            <MudChip T="string" Size="Size.Small" Href="@($"dia/{otro.strId}")" Variant="@(otro.strId == strFecha ? Variant.Filled : Variant.Outlined)" Color="Color.Primary">
-                Vídeo @otro.iOrden@(otro.FuncionHora().Length > 0 ? $" · {otro.FuncionHora()}" : "")
-            </MudChip>
+            @foreach (DiaCanal otro in lstDelDia)
+            {
+                <a class="boton @(otro.strId == strFecha ? "" : "boton-suave")" aria-current="@(otro.strId == strFecha ? "page" : null)" href="@($"dia/{otro.strId}")">Vídeo @otro.iOrden@(otro.FuncionHora().Length > 0 ? $", {otro.FuncionHora()}" : "")</a>
+            }
         }
-    }
-    <MudIconButton Icon="@Icons.Material.Filled.ChevronRight" Href="@($"dia/{dtFecha.AddDays(1):yyyy-MM-dd}")" />
-    <MudSpacer />
-    @if (dia != null) { <MudChip T="string" Color="@Inicio.ColorEstado(dia)">@dia.FuncionTextoEstado()</MudChip> }
-</div>
+        <a class="boton boton-suave boton-icono" aria-label="Día anterior" href="@($"dia/{dtFecha.AddDays(-1):yyyy-MM-dd}")"><MudIcon Icon="@Icons.Material.Filled.ChevronLeft" /></a>
+        <a class="boton boton-suave boton-icono" aria-label="Día siguiente" href="@($"dia/{dtFecha.AddDays(1):yyyy-MM-dd}")"><MudIcon Icon="@Icons.Material.Filled.ChevronRight" /></a>
+    </div>
+</header>
 
 @if (dia == null)
 {
-    <MudPaper Class="pa-4" Elevation="2">
-        <MudText>No hay nada para este día. La tarea nocturna crea la carpeta cuando escribe la historia.</MudText>
-    </MudPaper>
+    <p class="vacio">No hay nada para este día. La tarea nocturna crea la carpeta cuando escribe la historia.</p>
 }
 else
 {
-    <MudGrid>
-        <MudItem xs="12" lg="7">
-            <MudPaper Class="pa-4" Elevation="2">
-                <ProgresoDia Estado="dia.Estado" />
-            </MudPaper>
-
-            <MudPaper Class="pa-4 mt-4" Elevation="2">
-                @if (dia.bTieneVideo)
+    <section class="pantalla pantalla-dia">
+        <div class="programa">
+            @if (dia.bTieneVideo)
+            {
+                <video controls preload="metadata" poster="@($"media/{strFecha}/miniatura.jpg")" @key="strFecha">
+                    <source src="@($"media/{strFecha}/video.mp4")" type="video/mp4" />
+                </video>
+            }
+            else
+            {
+                <div class="cuadro">
+                    @if (dia.bTieneMiniatura) { <img src="@($"media/{strFecha}/miniatura.jpg?v={lVersion}")" alt="Miniatura del vídeo" /> }
+                    else { <span class="sin-senal">Sin miniatura todavía</span> }
+                </div>
+                @if (dia.bTieneVoz && !bEnMarcha)
                 {
-                    <video controls preload="metadata" style="width:100%;border-radius:6px" poster="@($"media/{strFecha}/miniatura.jpg")">
-                        <source src="@($"media/{strFecha}/video.mp4")" type="video/mp4" />
-                    </video>
-                }
-                else if (dia.bTieneVoz && !bEnMarcha)
-                {
-                    <MudText Typo="Typo.subtitle2">Voz</MudText>
-                    <audio controls preload="none" style="width:100%" src="@($"media/{strFecha}/voz.wav")"></audio>
+                    <audio controls preload="none" src="@($"media/{strFecha}/voz.wav")" aria-label="Voz de la historia"></audio>
                 }
                 else
                 {
-                    <MudText Color="Color.Secondary">El vídeo aún no está montado.</MudText>
+                    <p class="nota">@(dia.FuncionYaPublicado() ? "El archivo del vídeo ya se borró de este ordenador: sigue en YouTube." : "El vídeo aún no está montado.")</p>
                 }
-                @if (dia.bTieneMiniatura)
-                {
-                    <MudText Typo="Typo.subtitle2" Class="mt-3">Miniatura</MudText>
-                    <img src="@($"media/{strFecha}/miniatura.jpg?v={lVersion}")" style="width:100%;max-width:520px;border-radius:6px" />
-                }
-                @if (dia.bTieneCapturaError)
-                {
-                    <MudText Typo="Typo.subtitle2" Class="mt-3">Captura del error de subida</MudText>
-                    <img src="@($"media/{strFecha}/error_subida.png")" style="width:100%;border-radius:6px" />
-                }
-            </MudPaper>
-        </MudItem>
-
-        <MudItem xs="12" lg="5">
-            <MudPaper Class="pa-4" Elevation="2">
-                <MudText Typo="Typo.overline">Título (@dia.Titulo.Length/100)</MudText>
-                <MudText Typo="Typo.h6" Class="mb-3">@dia.Titulo</MudText>
-                @if (dia.Url.Length > 0)
-                {
-                    <div class="d-flex align-center mb-3" style="gap:8px">
-                        <MudButton Href="@dia.Url" Target="_blank" Variant="Variant.Filled" Color="Color.Primary" StartIcon="@Icons.Custom.Brands.YouTube">Ver en YouTube</MudButton>
-                        @if (visitas != null)
-                        {
-                            <MudText>👁 @visitas.lVisitas.ToString("N0", cultura) · 👍 @visitas.lLikes.ToString("N0", cultura) · 💬 @visitas.lComentarios.ToString("N0", cultura)</MudText>
-                        }
-                    </div>
-                }
-                <MudSimpleTable Dense="true" Elevation="0" Class="mb-3">
-                    <tbody>
-                        <tr><td>Publicación</td><td>@(dia.FechaPublicacion.Length > 0 ? dia.FechaPublicacion : "—")</td></tr>
-                        <tr><td>Duración</td><td>@(dia.DuracionS > 0 ? dia.FuncionTextoDuracion() + (dia.bDuracionEstimada ? " (estimada por la historia)" : "") : "—")</td></tr>
-                        <tr><td>Voz</td><td>@(dia.MotorVoz.Length > 0 ? dia.MotorVoz : "—")</td></tr>
-                        <tr><td>Gameplay</td><td>@(dia.Clip.Length > 0 ? dia.Clip : "—")</td></tr>
-                    </tbody>
-                </MudSimpleTable>
-                <MudText Typo="Typo.overline">Descripción</MudText>
-                <div class="texto-largo mb-3">@dia.Descripcion</div>
-                <MudText Typo="Typo.overline">Tags</MudText>
-                <div class="mb-2">
-                    @foreach (string strTag in dia.Tags) { <MudChip T="string" Size="Size.Small">@strTag</MudChip> }
+            }
+        </div>
+        <div class="ficha">
+            <EtiquetaEstado Dia="dia" />
+            <h2 class="titular">@dia.Titulo</h2>
+            @if (dia.Url.Length > 0)
+            {
+                <div class="en-youtube">
+                    @if (visitas != null)
+                    {
+                        <p class="grande">@visitas.lVisitas.ToString("N0", cultura)<small>visitas, @visitas.lLikes.ToString("N0", cultura) me gusta y @visitas.lComentarios.ToString("N0", cultura) comentarios</small></p>
+                    }
+                    <a class="boton boton-claro" href="@dia.Url" target="_blank" rel="noopener">Ver en YouTube</a>
                 </div>
-            </MudPaper>
+            }
+            <ProgresoDia Estado="dia.Estado" bPublicado="dia.FuncionYaPublicado()" />
+        </div>
+    </section>
 
-            <MudPaper Class="pa-4 mt-4" Elevation="2">
-                <MudText Typo="Typo.h6" Class="mb-2">Acciones</MudText>
-                <div class="d-flex flex-wrap" style="gap:8px">
-                    <MudButton Variant="Variant.Filled" Color="Color.Primary" Disabled="@(!dia.bTieneHistoria || bEnMarcha)"
-                               OnClick="@(() => FuncionLanzar("noche", "noche.py"))" StartIcon="@Icons.Material.Filled.PlayArrow">Generar y subir</MudButton>
-                    <MudButton Variant="Variant.Outlined" Disabled="@(!dia.bTieneHistoria || bEnMarcha)"
-                               OnClick="@(() => FuncionLanzar("generar", "generar.py"))" StartIcon="@Icons.Material.Filled.Movie">Solo generar</MudButton>
-                    <MudButton Variant="Variant.Outlined" Disabled="@(!dia.bTieneVideo || bEnMarcha)"
-                               OnClick="@(() => FuncionLanzar("subir", "subir.py"))" StartIcon="@Icons.Material.Filled.CloudUpload">Subir programado</MudButton>
-                    <MudButton Variant="Variant.Outlined" Disabled="@(!dia.bTieneVideo || bEnMarcha)"
-                               OnClick="@(() => FuncionLanzar("subir", "subir.py", "--privado"))" StartIcon="@Icons.Material.Filled.Lock">Subir en privado</MudButton>
-                </div>
-                @if (dia.Url.Length > 0)
-                {
-                    <MudText Typo="Typo.caption" Color="Color.Secondary" Class="mt-2 d-block">Ya está subido: «Generar y subir» no hará nada mientras exista url.txt.</MudText>
-                }
-            </MudPaper>
+    @if (dia.bTieneCapturaError)
+    {
+        <figure class="captura-error">
+            <figcaption>Captura del error de subida</figcaption>
+            <img src="@($"media/{strFecha}/error_subida.png")" alt="Pantalla de Studio en el momento del error" />
+        </figure>
+    }
 
-            <MudExpansionPanels Class="mt-4">
-                <MudExpansionPanel Text="Registro del día">
-                    <div class="registro">@string.Join("\n", lstRegistro)</div>
-                </MudExpansionPanel>
-                <MudExpansionPanel Text="Historia completa">
-                    <div class="texto-largo">@servicioCanal.FuncionLeerHistoriaCompleta(strFecha)</div>
-                </MudExpansionPanel>
-            </MudExpansionPanels>
-        </MudItem>
-    </MudGrid>
+    <div class="dos-columnas">
+        <section class="texto-dia">
+            <h2>Descripción</h2>
+            <p class="texto-largo">@dia.Descripcion</p>
+            <h2>Etiquetas</h2>
+            <p class="tags">@string.Join(", ", dia.Tags)</p>
+            <details>
+                <summary>Leer la historia completa</summary>
+                <p class="texto-largo">@servicioCanal.FuncionLeerHistoriaCompleta(strFecha)</p>
+            </details>
+            <details class="consola">
+                <summary>Ver el registro del día</summary>
+                <pre tabindex="0">@string.Join("\n", lstRegistro)</pre>
+            </details>
+        </section>
+
+        <aside class="hoja">
+            <h2>Ficha</h2>
+            <dl class="pares">
+                <div><dt>@(dia.FuncionYaPublicado() ? "Se publicó" : "Se publica")</dt><dd>@(dia.FechaPublicacion.Length > 0 ? FuncionFechaLegible(dia.FechaPublicacion) : "Sin fecha")</dd></div>
+                <div><dt>Duración</dt><dd>@(dia.DuracionS > 0 ? dia.FuncionTextoDuracion() + (dia.bDuracionEstimada ? " (estimada)" : "") : "Sin montar")</dd></div>
+                <div><dt>Voz</dt><dd>@(dia.MotorVoz.Length > 0 ? dia.MotorVoz : "Sin hacer")</dd></div>
+                <div><dt>Gameplay</dt><dd>@(dia.Clip.Length > 0 ? dia.Clip : "Sin elegir")</dd></div>
+                <div><dt>Título</dt><dd>@dia.Titulo.Length de 100 letras</dd></div>
+            </dl>
+            <h2>Rehacer o subir</h2>
+            <div class="acciones">
+                <button class="boton" disabled="@(!dia.bTieneHistoria || bEnMarcha)" @onclick="@(() => FuncionLanzar("noche", "noche.py"))">Generar y subir</button>
+                <button class="boton boton-suave" disabled="@(!dia.bTieneHistoria || bEnMarcha)" @onclick="@(() => FuncionLanzar("generar", "generar.py"))">Solo generar</button>
+                <button class="boton boton-suave" disabled="@(!dia.bTieneVideo || bEnMarcha)" @onclick="@(() => FuncionLanzar("subir", "subir.py"))">Subir programado</button>
+                <button class="boton boton-suave" disabled="@(!dia.bTieneVideo || bEnMarcha)" @onclick="@(() => FuncionLanzar("subir", "subir.py", "--privado"))">Subir en privado</button>
+            </div>
+            @if (dia.Url.Length > 0)
+            {
+                <p class="nota">Ya está subido: «Generar y subir» no hará nada mientras exista url.txt.</p>
+            }
+        </aside>
+    </div>
 }
 
 @code {
@@ -156,6 +146,11 @@ else
         visitas = dia?.Url.Length > 0 ? servicioVisitas.FuncionVisitas(dia.Url) : null;
         lVersion = dia?.Estado?.Actualizado?.Ticks ?? 0;
     }
+
+    /// <summary>«2026-12-24 18:00» → «jue 24 dic, 18:00».</summary>
+    public static string FuncionFechaLegible(string strFecha) =>
+        DateTime.TryParseExact(strFecha, "yyyy-MM-dd HH:mm", CultureInfo.InvariantCulture, DateTimeStyles.None, out DateTime dt)
+            ? dt.ToString("ddd d MMM, HH:mm", new CultureInfo("es-ES")) : strFecha;
 
     private string FuncionClave(string strAccion) => $"{strAccion}_{strFecha}";
 
