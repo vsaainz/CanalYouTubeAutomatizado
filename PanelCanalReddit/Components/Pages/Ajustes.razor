@@ -33,7 +33,7 @@
         <h2>Publicación</h2>
         <div class="campos campos-cortos">
             <MudTextField T="string" @bind-Value="strHora" Label="Hora (HH:MM)" Variant="Variant.Outlined" />
-            <MudNumericField T="int" @bind-Value="iMin" Label="Mínimo (min)" Variant="Variant.Outlined" Min="8" Max="60" />
+            <MudNumericField T="int" @bind-Value="iMin" Label="Mínimo (min)" Variant="Variant.Outlined" Min="1" Max="60" />
             <MudNumericField T="int" @bind-Value="iMax" Label="Máximo (min)" Variant="Variant.Outlined" Min="8" Max="90" />
         </div>
         <button class="boton" @onclick="FuncionGuardar">Guardar ajustes</button>
@@ -97,7 +97,19 @@
             avisos.Add("La duración mínima tiene que ser menor que la máxima.", Severity.Error);
             return;
         }
-        config["voz"] = new JsonObject { ["motor"] = strMotor, ["referencia"] = strReferencia, ["voz_kokoro"] = strVozKokoro };
+        // Se vuelve a leer: otra página o la cola pueden haberla cambiado desde que se abrió esta
+        config = servicioCanal.FuncionLeerConfig();
+        if (config is not JsonObject { Count: > 0 })
+        {
+            avisos.Add("No se ha podido leer config.json. No se ha guardado nada; prueba otra vez.", Severity.Error);
+            return;
+        }
+        // Solo se tocan estos tres campos: el resto de la voz (exaggeration, temperature...) se queda como está
+        if (config["voz"] is not JsonObject) config["voz"] = new JsonObject();
+        JsonNode voz = config["voz"]!;
+        voz["motor"] = strMotor;
+        voz["referencia"] = strReferencia;
+        voz["voz_kokoro"] = strVozKokoro;
         config["hora_publicacion"] = strHora;
         config["min_minutos"] = iMin;
         config["max_minutos"] = iMax;
